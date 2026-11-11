@@ -5,7 +5,20 @@
 # at 1ac4fc9, with the 203 UNKNOWN rows that directly match an FP-dispositioned TOI on a toi_fp
 # star labelled FALSE-POSITIVE (fp_source toi:fp); all other UNKNOWN rows dropped.
 #
-# Results: see the RESULTS block below (filled after the nested evaluation).
+# Results, nested star-grouped evaluation (report 20261111T210133Z-bf2c3d1c; 1,347 stars, 5,603
+# candidates, 488 confirmed: 388 Kepler, 100 TESS; 5 outer x 3 inner folds; held-out rows at each
+# row's saved threshold; R@P = best recall at precision >= 0.95 within the mission):
+#
+# | model       | Kepler prec | Kepler rec | Kepler R@P | TESS prec | TESS rec | TESS R@P | AP pooled |
+# |-------------|-------------|------------|------------|-----------|----------|----------|-----------|
+# | stack  *    |    0.948    |   0.884    |   0.887    |   0.909   |  0.200   |  0.390   |   0.931   |
+# | lightgbm    |    0.954    |   0.848    |   0.889    |   0.895   |  0.170   |  0.090   |   0.928   |
+# | svm_rbf     |    0.945    |   0.799    |   0.791    |   0.923   |  0.120   |  0.080   |   0.895   |
+# | extra_trees |    0.946    |   0.722    |   0.717    |   1.000   |  0.160   |  0.250   |   0.898   |
+#
+# * selected by pooled AP. With one pooled threshold the stack gave Kepler 0.968 / 0.851 and TESS
+# 0.900 / 0.540: per-mission thresholds move Kepler to the floor and buy TESS little precision for
+# most of its recall. TESS does not reach 0.95 out of sample with Shaula's current features.
 config_version: 1
 seed: 42
 objective:

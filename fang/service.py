@@ -12,7 +12,7 @@ import logging
 import math
 import re
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -46,6 +46,8 @@ class RunInfo:
     selected_model: str
     threshold: float
     path: Path
+    # Missions with their own threshold; any other mission uses ``threshold``.
+    mission_thresholds: dict[str, float] = field(default_factory=dict)
 
 
 def _created_at_from_run_id(run_id: str) -> str:
@@ -98,14 +100,32 @@ def _as_finite_float(value: Any) -> float:
     return number
 
 
+def _mission_thresholds(value: Any) -> dict[str, float]:
+    """Validate the optional per-mission thresholds: absent or null means none."""
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise TypeError("expected a mapping of mission to threshold")
+    out: dict[str, float] = {}
+    for mission, raw in value.items():
+        if not isinstance(mission, str) or not mission:
+            raise TypeError("mission names must be non-empty strings")
+        number = _as_finite_float(raw)
+        if not 0.0 <= number <= 1.0:
+            raise ValueError(f"threshold {number} for {mission} is outside [0, 1]")
+        out[mission] = number
+    return out
+
+
 def list_runs(artifact_dir: Path | str = "models") -> list[RunInfo]:
     """Every trained run under ``artifact_dir`` that is safe to serve, newest first.
 
     A run qualifies when it has a bundle, a run id this build recognises, and
     readable sidecars carrying a numeric threshold in ``[0, 1]`` (both ends
-    valid) and a schema version in ``[1, 2**31)`` that equals the installed
-    schema's, so a listed run is one ``load_model`` will accept and whose
-    fields fit an int32. Everything else is skipped (malformed or
+    valid), optional per-mission thresholds under the same rule, and a
+    schema version in ``[1, 2**31)`` that equals the installed schema's, so
+    a listed run is one ``load_model`` will accept and whose fields fit an
+    int32. Everything else is skipped (malformed or
     out-of-range sidecars warn; sidecars that are not written yet, and
     directories whose name is not a run id, are logged at debug): a
     hand-named directory such as
@@ -160,6 +180,12 @@ def list_runs(artifact_dir: Path | str = "models") -> list[RunInfo]:
             )
             continue
 
+        try:
+            mission_thresholds = _mission_thresholds(threshold.get("mission_thresholds"))
+        except (TypeError, ValueError, OverflowError) as error:
+            logger.warning("Skipping %s: bad mission_thresholds (%s).", directory, error)
+            continue
+
         if not 1 <= schema_version < 2**31:
             logger.warning(
                 "Skipping %s: schema_version %s is outside [1, 2**31).", directory, schema_version
@@ -183,6 +209,7 @@ def list_runs(artifact_dir: Path | str = "models") -> list[RunInfo]:
                 selected_model=selected_model,
                 threshold=decision_threshold,
                 path=directory,
+                mission_thresholds=mission_thresholds,
             )
         )
     return runs

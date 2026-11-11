@@ -10,6 +10,10 @@ objective:
   # Count every candidate once in thresholds, metrics and tuning: the precision floor is about flagged
   # candidates being real. Star weights here let a lone false positive on its star count as six planets.
   weighted_metrics: false
+  # Pick a separate precision-floor threshold for each mission (schema `missions`) with at least
+  # this many positive cross-fitted rows; the rest use the pooled one. 0 = pooled only. A single
+  # pooled threshold held Kepler at 0.97 precision but TESS at 0.87 (2026-11-11).
+  mission_min_positives: 20
 
 selection:
   strategy: best

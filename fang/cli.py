@@ -222,6 +222,27 @@ def evaluate(
     _echo("")
     _echo(f"* highest {metric}; `train` would ship this model")
 
+    missions = result.mission_table()
+    if not missions.empty and missions["mission"].nunique() > 1:
+        _echo("\nPer mission (held-out, at each row's saved threshold):")
+        _echo(
+            f"{'mission':8s} {'model':14s} {'n+':>5s} {'precision':>10s} {'recall':>8s} "
+            f"{'R@P':>8s} {'AP':>8s} {'TP':>5s} {'FP':>5s}"
+        )
+        for row in missions.itertuples(index=False):
+            _echo(
+                f"{row.mission:8s} {row.model:14s} {row.n_positive:5d} "
+                f"{_fmt(row.precision):>10s} {_fmt(row.recall):>8s} "
+                f"{_fmt(row.recall_at_precision):>8s} {_fmt(row.average_precision):>8s} "
+                f"{row.tp:5d} {row.fp:5d}"
+            )
+    for mission, precision in result.missions_below_floor().items():
+        typer.secho(
+            f"WARNING: {would_ship} precision on {mission} is {precision:.3f}, below the "
+            f"{resolved.min_precision:.2f} floor.",
+            fg=typer.colors.YELLOW,
+        )
+
     ranked = sorted(
         ((n, s) for n, s in scores.items() if s == s), key=lambda row: -row[1]
     )
@@ -320,7 +341,9 @@ def train(
     _echo("  ranking            : " + ", ".join(
         f"{name} {_fmt(score)}" for name, score in selection.ranked
     ))
-    _echo(f"  saved threshold    : {run.bundle.threshold:.6f}")
+    _echo(f"  saved threshold    : {run.bundle.threshold:.6f} (pooled)")
+    for mission, value in sorted(run.bundle.mission_thresholds.items()):
+        _echo(f"  {mission.lower() + ' threshold':19s}: {value:.6f}")
     _echo(
         f"  cross-fitted       : precision {_fmt(selected['precision'])}, "
         f"recall {_fmt(selected['recall'])}, AP {_fmt(selected['average_precision'])}, "
@@ -373,7 +396,8 @@ def predict(
     _echo(f"  stars     : {counts['n_stars']}")
     _echo(f"  POTENTIAL : {counts['POTENTIAL']}")
     _echo(f"  UNLIKELY  : {counts['UNLIKELY']}")
-    _echo(f"  threshold : {frame['decision_threshold'].iloc[0]:.6f}")
+    used = sorted(frame["decision_threshold"].unique())
+    _echo("  threshold : " + ", ".join(f"{value:.6f}" for value in used))
     _echo("")
     _echo(
         "POTENTIAL is a screening flag from a model trained on literature-derived "

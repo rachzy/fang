@@ -71,8 +71,12 @@ def predict_dataset(
         frame[f"prob_{name}"] = candidates[name]
     frame["prob_stack"] = candidates[STACK]
     frame["potential_probability"] = probabilities
-    frame["decision_threshold"] = bundle.threshold
-    frame["prediction"] = np.where(probabilities >= bundle.threshold, POTENTIAL, UNLIKELY)
+    # Each row uses its mission's threshold where the model has one, else the pooled one.
+    thresholds = np.broadcast_to(
+        np.asarray(bundle.thresholds_for(dataset.mission), dtype=float), probabilities.shape
+    )
+    frame["decision_threshold"] = thresholds
+    frame["prediction"] = np.where(probabilities >= thresholds, POTENTIAL, UNLIKELY)
     frame["model_name"] = bundle.selected_model
     frame["model_run_id"] = bundle.run_id
 

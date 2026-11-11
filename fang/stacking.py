@@ -141,6 +141,9 @@ class FittedStack:
     thresholds: dict[str, float]
     selected_model: str
     feature_names: tuple[str, ...]
+    # model -> mission -> threshold, for missions with enough positives of their own;
+    # any other mission falls back to ``thresholds``.
+    mission_thresholds: dict[str, dict[str, float]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.selected_model not in self.thresholds:
@@ -153,6 +156,21 @@ class FittedStack:
     def threshold(self) -> float:
         """The precision-floor threshold belonging to the selected model."""
         return float(self.thresholds[self.selected_model])
+
+    def thresholds_for(
+        self, missions: Sequence[str] | np.ndarray | None, model: str | None = None
+    ) -> np.ndarray | float:
+        """Per-row thresholds of ``model`` (default: the selected one) for ``missions``.
+
+        Returns the pooled scalar when ``missions`` is None.
+        """
+        name = model or self.selected_model
+        return row_thresholds(
+            float(self.thresholds[name]),
+            # Bundles pickled before per-mission thresholds lack the attribute.
+            getattr(self, "mission_thresholds", {}).get(name, {}),
+            missions,
+        )
 
     @property
     def base_learners(self) -> tuple[str, ...]:
@@ -177,12 +195,26 @@ class FittedStack:
         """Probabilities from the selected model only."""
         return self.all_probabilities(X)[self.selected_model]
 
-    def predict(self, X: np.ndarray) -> np.ndarray:
-        return self.predict_proba(X) >= self.threshold
+    def predict(
+        self, X: np.ndarray, missions: Sequence[str] | np.ndarray | None = None
+    ) -> np.ndarray:
+        return self.predict_proba(X) >= self.thresholds_for(missions)
 
     def with_selection(self, model: str) -> FittedStack:
         """A copy of this stack serving ``model`` instead."""
         return replace(self, selected_model=model)
+
+
+def row_thresholds(
+    pooled: float,
+    by_mission: dict[str, float],
+    missions: Sequence[str] | np.ndarray | None,
+) -> np.ndarray | float:
+    """One threshold per row: its mission's where one was set, else ``pooled``."""
+    if missions is None:
+        return float(pooled)
+    values = np.asarray(missions, dtype=object)
+    return np.array([float(by_mission.get(m, pooled)) for m in values], dtype=float)
 
 
 def fit_base(
@@ -524,11 +556,18 @@ class StackFitResult:
     thresholds: dict[str, ThresholdChoice]
     n_inner_folds: int
     train_stars: tuple[str, ...]
+    mission_thresholds: dict[str, dict[str, ThresholdChoice]] = field(default_factory=dict)
 
     @property
     def threshold(self) -> float:
-        """Threshold of whichever model this fit selected."""
+        """Pooled threshold of whichever model this fit selected."""
         return self.thresholds[self.stack.selected_model].threshold
+
+    def thresholds_for(
+        self, missions: Sequence[str] | np.ndarray | None, model: str | None = None
+    ) -> np.ndarray | float:
+        """Per-row thresholds of ``model`` (default: the selected one)."""
+        return self.stack.thresholds_for(missions, model)
 
     def training_probabilities(self) -> dict[str, np.ndarray]:
         """Cross-fitted training-side probabilities, per reported model."""
@@ -581,6 +620,7 @@ def fit_stack(
     feature_names: Sequence[str],
     n_inner_splits: int | None = None,
     progress: Progress = None,
+    missions: Sequence[str] | np.ndarray | None = None,
 ) -> StackFitResult:
     """Tune, cross-fit, and assemble the stack on one training set.
 
@@ -619,6 +659,9 @@ def fit_stack(
     )
 
     thresholds = _choose_thresholds(base_oof, meta_crossfit, y, groups, config)
+    mission_thresholds = _choose_mission_thresholds(
+        base_oof, meta_crossfit, y, groups, config, missions
+    )
 
     report_progress(progress, "  refitting base learners and meta-model on the full training set")
     meta = fit_meta(base_oof, y, groups, config, best_params["meta"])
@@ -635,6 +678,10 @@ def fit_stack(
         # to compare. Evaluation folds never consult this field.
         selected_model=STACK,
         feature_names=tuple(feature_names),
+        mission_thresholds={
+            name: {mission: choice.threshold for mission, choice in by_mission.items()}
+            for name, by_mission in mission_thresholds.items()
+        },
     )
     return StackFitResult(
         stack=stack,
@@ -645,7 +692,55 @@ def fit_stack(
         thresholds=thresholds,
         n_inner_folds=n_splits,
         train_stars=tuple(sorted(set(np.asarray(groups, dtype=object).tolist()))),
+        mission_thresholds=mission_thresholds,
     )
+
+
+def _threshold_sources(
+    base_oof: np.ndarray, meta_crossfit: np.ndarray, config: Config
+) -> dict[str, np.ndarray]:
+    sources: dict[str, np.ndarray] = {STACK: meta_crossfit}
+    for column, learner in enumerate(config.base_learners):
+        sources[learner] = base_oof[:, column]
+    return sources
+
+
+def _choose_mission_thresholds(
+    base_oof: np.ndarray,
+    meta_crossfit: np.ndarray,
+    y: np.ndarray,
+    groups: np.ndarray,
+    config: Config,
+    missions: Sequence[str] | np.ndarray | None,
+) -> dict[str, dict[str, ThresholdChoice]]:
+    """Per model, a threshold for each mission with enough positives of its own.
+
+    A single pooled threshold keeps the precision floor only on average: on the
+    2026-11-11 Kepler + TESS set it held Kepler at 0.97 and TESS at 0.87. Missions
+    below ``objective.mission_min_positives`` positives keep the pooled threshold.
+    """
+    minimum = config.mission_min_positives
+    if missions is None or minimum <= 0:
+        return {}
+    labels = np.asarray(missions, dtype=object)
+    scored = ~np.isnan(meta_crossfit)
+    sources = _threshold_sources(base_oof, meta_crossfit, config)
+    out: dict[str, dict[str, ThresholdChoice]] = {name: {} for name in sources}
+    for mission in sorted({str(m) for m in labels}):
+        rows = np.flatnonzero(scored & (labels == mission))
+        if int((y[rows] == 1).sum()) < minimum or np.unique(y[rows]).size < 2:
+            continue
+        for name, probabilities in sources.items():
+            out[name][mission] = bootstrap_threshold(
+                y[rows],
+                probabilities[rows],
+                groups[rows],
+                config.min_precision,
+                config.threshold_resamples,
+                seed=config.seed,
+                weighted=config.weighted_metrics,
+            )
+    return {name: by_mission for name, by_mission in out.items() if by_mission}
 
 
 def _choose_thresholds(
@@ -662,9 +757,7 @@ def _choose_thresholds(
             "No cross-fitted candidates of both classes were available for threshold "
             "selection. Add stars with CONFIRMED and FALSE-POSITIVE candidates."
         )
-    sources: dict[str, np.ndarray] = {STACK: meta_crossfit}
-    for column, learner in enumerate(config.base_learners):
-        sources[learner] = base_oof[:, column]
+    sources = _threshold_sources(base_oof, meta_crossfit, config)
     return {
         name: bootstrap_threshold(
             y[rows],

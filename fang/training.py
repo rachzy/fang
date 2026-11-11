@@ -132,7 +132,18 @@ class ModelBundle:
 
     @property
     def threshold(self) -> float:
+        """Pooled threshold; missions with their own use :meth:`thresholds_for`."""
         return float(self.stack.threshold)
+
+    @property
+    def mission_thresholds(self) -> dict[str, float]:
+        """The selected model's per-mission thresholds (missions without one use the pooled)."""
+        by_model = getattr(self.stack, "mission_thresholds", {})
+        return dict(by_model.get(self.selected_model, {}))
+
+    def thresholds_for(self, missions: np.ndarray | None) -> np.ndarray | float:
+        """The selected model's threshold for each row's mission."""
+        return self.stack.thresholds_for(missions)
 
     @property
     def selected_model(self) -> str:
@@ -151,9 +162,9 @@ class ModelBundle:
     def predict_proba(self, X: np.ndarray) -> np.ndarray:
         return self.stack.predict_proba(np.asarray(X, dtype=float))
 
-    def predict_labels(self, X: np.ndarray) -> np.ndarray:
+    def predict_labels(self, X: np.ndarray, missions: np.ndarray | None = None) -> np.ndarray:
         probabilities = self.predict_proba(X)
-        return np.where(probabilities >= self.threshold, POTENTIAL, UNLIKELY)
+        return np.where(probabilities >= self.thresholds_for(missions), POTENTIAL, UNLIKELY)
 
     # -- persistence ------------------------------------------------------
     def save(self, path: str | Path) -> Path:
@@ -277,6 +288,7 @@ def _training_oof_frame(fit: StackFitResult, dataset: Dataset) -> pd.DataFrame:
             "source_file": dataset.source_file,
             "star_id": dataset.star_id,
             "row_index": dataset.row_index,
+            "mission": dataset.mission,
             "detection_status": dataset.status,
             "y_true": y,
         }
@@ -288,8 +300,9 @@ def _training_oof_frame(fit: StackFitResult, dataset: Dataset) -> pd.DataFrame:
     selected = fit.stack.selected_model
     frame["model_name"] = selected
     frame["potential_probability"] = probabilities[selected]
-    frame["decision_threshold"] = fit.threshold
-    flagged = probabilities[selected] >= fit.threshold
+    thresholds = fit.thresholds_for(dataset.mission)
+    frame["decision_threshold"] = thresholds
+    flagged = probabilities[selected] >= thresholds
     frame["prediction"] = np.where(flagged, POTENTIAL, UNLIKELY)
     return frame.sort_values(["source_file", "row_index"], kind="stable").reset_index(drop=True)
 
@@ -307,11 +320,16 @@ def _training_report(
     rows = np.flatnonzero(~np.isnan(probabilities[STACK]))
     weights = star_balanced_weights(groups[rows]) if config.weighted_metrics else None
 
+    missions = np.asarray(dataset.mission, dtype=object)
     per_model: dict[str, Any] = {}
     for name in reported_models(config):
-        threshold = fit.thresholds[name].threshold
+        threshold = fit.thresholds_for(missions[rows], name)
         per_model[name] = {
             "threshold_choice": fit.thresholds[name].to_dict(),
+            "mission_threshold_choices": {
+                mission: choice.to_dict()
+                for mission, choice in fit.mission_thresholds.get(name, {}).items()
+            },
             "crossfit_metrics": compute_metrics(
                 y[rows], probabilities[name][rows], threshold, weights, config.min_precision
             ),
@@ -319,12 +337,13 @@ def _training_report(
 
     selected = fit.stack.selected_model
     selected_probability = probabilities[selected][rows]
-    decision = (selected_probability >= fit.threshold).astype(int)
+    decision = (selected_probability >= fit.thresholds_for(missions[rows])).astype(int)
     return {
         "dataset": dataset.summary(),
         "n_oof_folds": fit.n_inner_folds,
         "selected_model": selected,
         "saved_threshold": fit.threshold,
+        "saved_mission_thresholds": fit.stack.mission_thresholds.get(selected, {}),
         "models": per_model,
         "best_params": fit.best_params,
         "per_star": per_star_summary(groups[rows], y[rows], selected_probability, decision),
@@ -346,7 +365,7 @@ def _crossfit_scores(
             compute_metrics(
                 y[rows],
                 probabilities[name][rows],
-                fit.thresholds[name].threshold,
+                fit.thresholds_for(np.asarray(dataset.mission, dtype=object)[rows], name),
                 weights,
                 config.min_precision,
             ).get(metric, float("nan"))
@@ -442,6 +461,7 @@ def train_model(
         dataset.feature_names,
         n_inner_splits=n_folds,
         progress=progress,
+        missions=dataset.mission,
     )
 
     selection = choose_model(config, fit, dataset, evaluation)
@@ -528,6 +548,7 @@ def _write_evaluation_report(
         write_json(directory / "metrics.json", result.to_dict()),
         write_csv(directory / "model_comparison.csv", result.comparison_table()),
         write_csv(directory / "fold_average_precision.csv", result.fold_ap_table()),
+        write_csv(directory / "per_mission.csv", result.mission_table()),
         write_csv(directory / "oof_predictions.csv", result.oof_predictions),
         write_csv(directory / "per_star.csv", pd.DataFrame(result.per_star)),
         write_csv(directory / "permutation_importance.csv", result.permutation_importance),
@@ -581,6 +602,8 @@ def _write_training_files(run: TrainingRun, directory: Path) -> list[Path]:
             {
                 "selected_model": bundle.selected_model,
                 "threshold": bundle.threshold,
+                # Missions listed here use their own threshold; any other mission the pooled one.
+                "mission_thresholds": bundle.mission_thresholds,
                 "objective": bundle.config["objective"],
                 "selection": bundle.threshold_choice.to_dict(),
                 "comparator_thresholds": {
@@ -652,6 +675,7 @@ def _summary(run: TrainingRun) -> dict[str, Any]:
         "selected_model": selection.selected_model,
         "selection": selection.to_dict(),
         "threshold": run.bundle.threshold,
+        "mission_thresholds": run.bundle.mission_thresholds,
         "crossfit_precision": selected["precision"],
         "crossfit_recall": selected["recall"],
         "crossfit_average_precision": selected["average_precision"],

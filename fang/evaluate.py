@@ -54,6 +54,46 @@ class EvaluationResult:
     fold_best_params: list[dict[str, Any]]
     dataset_summary: dict[str, Any] = field(default_factory=dict)
     config: dict[str, Any] = field(default_factory=dict)
+    # mission -> model -> pooled held-out metrics on that mission's rows
+    mission_metrics: dict[str, dict[str, dict[str, Any]]] = field(default_factory=dict)
+    # model -> one {mission: threshold} per outer fold (missions with their own threshold)
+    fold_mission_thresholds: dict[str, list[dict[str, float]]] = field(default_factory=dict)
+
+    def mission_table(self) -> pd.DataFrame:
+        """One row per mission and model: held-out precision, recall, R@P, AP, TP/FP."""
+        rows = []
+        for mission, by_model in self.mission_metrics.items():
+            for name in (STACK, *self.config["models"]):
+                metrics = by_model.get(name)
+                if metrics is None:
+                    continue
+                counts = metrics["confusion_matrix_counts"]
+                rows.append({
+                    "mission": mission,
+                    "model": name,
+                    "n": metrics["n"],
+                    "n_positive": metrics["n_positive"],
+                    "precision": metrics["precision"],
+                    "recall": metrics["recall"],
+                    "recall_at_precision": metrics.get("recall_at_precision", float("nan")),
+                    "average_precision": metrics["average_precision"],
+                    "tp": counts["tp"],
+                    "fp": counts["fp"],
+                    "fn": counts["fn"],
+                })
+        return pd.DataFrame(rows)
+
+    def missions_below_floor(self, model: str | None = None) -> dict[str, float]:
+        """Missions where ``model`` (default: the one that ships) misses the floor."""
+        name = model or self.would_ship()
+        floor = float(self.config["objective"]["min_precision"])
+        out = {}
+        for mission, by_model in self.mission_metrics.items():
+            metrics = by_model.get(name, {})
+            precision = float(metrics.get("precision", float("nan")))
+            if metrics.get("n_flagged", 0) and precision < floor:
+                out[mission] = precision
+        return out
 
     def fold_ap_summary(self) -> dict[str, dict[str, Any]]:
         """Arithmetic mean and sample SD of the scorable outer-fold APs.
@@ -196,6 +236,8 @@ class EvaluationResult:
             "fold_metrics": self.fold_metrics,
             "fold_ap_summary": self.fold_ap_summary(),
             "fold_thresholds": self.fold_thresholds,
+            "fold_mission_thresholds": self.fold_mission_thresholds,
+            "mission_metrics": self.mission_metrics,
             "bootstrap": {name: result.to_dict() for name, result in self.bootstrap.items()},
             "calibration": self.calibration,
             "per_star": self.per_star,
@@ -276,6 +318,7 @@ def evaluate_dataset(
     y = dataset.require_supervision()
     X = dataset.X
     groups = dataset.star_id
+    missions = np.asarray(dataset.mission, dtype=object)
     feature_names = dataset.feature_names
 
     cv = config.cv
@@ -293,6 +336,7 @@ def evaluate_dataset(
     models = reported_models(config)
     fold_metrics: dict[str, list[dict[str, Any]]] = {name: [] for name in models}
     fold_thresholds: dict[str, list[float]] = {name: [] for name in models}
+    fold_mission_thresholds: dict[str, list[dict[str, float]]] = {name: [] for name in models}
     inner_folds_per_outer: list[int] = []
     fold_best_params: list[dict[str, Any]] = []
     importance_records: list[dict[str, Any]] = []
@@ -312,6 +356,7 @@ def evaluate_dataset(
             config,
             feature_names,
             progress=progress,
+            missions=missions[train_idx],
         )
         inner_folds_per_outer.append(result.n_inner_folds)
         fold_best_params.append({"outer_fold": fold, "best_params": result.best_params})
@@ -329,12 +374,16 @@ def evaluate_dataset(
                 "star_id": groups[val_rows],
                 "source_file": dataset.source_file[val_rows],
                 "row_index": dataset.row_index[val_rows],
+                "mission": missions[val_rows],
                 "y_true": y[val_rows],
             }
         )
         for name in models:
-            threshold = result.thresholds[name].threshold
-            fold_thresholds[name].append(float(threshold))
+            fold_thresholds[name].append(float(result.thresholds[name].threshold))
+            fold_mission_thresholds[name].append(
+                result.stack.mission_thresholds.get(name, {}).copy()
+            )
+            threshold = result.thresholds_for(missions[val_rows], name)
             probability = probabilities[name]
             block[f"prob_{name}"] = probability
             block[f"threshold_{name}"] = threshold
@@ -400,6 +449,26 @@ def evaluate_dataset(
             min_precision=config.min_precision,
         )
 
+    mission_metrics: dict[str, dict[str, dict[str, Any]]] = {}
+    mission_pooled = oof["mission"].to_numpy(dtype=object)
+    for mission in sorted({str(m) for m in mission_pooled}):
+        rows = mission_pooled == mission
+        if np.unique(y_pooled[rows]).size < 2:
+            continue
+        mission_weights = (
+            star_balanced_weights(stars_pooled[rows]) if config.weighted_metrics else None
+        )
+        mission_metrics[mission] = {
+            name: compute_metrics(
+                y_pooled[rows],
+                oof[f"prob_{name}"].to_numpy(dtype=float)[rows],
+                oof[f"threshold_{name}"].to_numpy(dtype=float)[rows],
+                mission_weights,
+                config.min_precision,
+            )
+            for name in models
+        }
+
     stack_decision = (
         oof[f"prob_{STACK}"].to_numpy(dtype=float)
         >= oof[f"threshold_{STACK}"].to_numpy(dtype=float)
@@ -444,4 +513,6 @@ def evaluate_dataset(
         fold_best_params=fold_best_params,
         dataset_summary=dataset.summary(),
         config=config.to_dict(),
+        mission_metrics=mission_metrics,
+        fold_mission_thresholds=fold_mission_thresholds,
     )

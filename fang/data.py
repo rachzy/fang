@@ -144,6 +144,13 @@ class Dataset:
     status: np.ndarray | None = None
     n_unlabelled: int = 0
     n_files_without_candidates: int = 0
+    mission: np.ndarray | None = None
+
+    def __post_init__(self) -> None:
+        if self.mission is None:
+            self.mission = np.array(
+                [self.schema.infer_mission(s) for s in self.star_id], dtype=object
+            )
 
     def __len__(self) -> int:
         return len(self.frame)
@@ -180,6 +187,10 @@ class Dataset:
             "n_files_without_candidates": self.n_files_without_candidates,
             "n_unlabelled": self.n_unlabelled,
             "stars": list(self.stars),
+            "mission_counts": {
+                str(k): int(v)
+                for k, v in pd.Series(self.mission).value_counts().sort_index().items()
+            },
         }
         if self.y is not None:
             info["n_positive"] = int(self.y.sum())
@@ -389,6 +400,14 @@ def load_dataset(
         _fail(errors)
 
     star_id = frame["star_id"].to_numpy(dtype=object)
+    mission, invalid_missions = schema.resolve_missions(frame, star_id)
+    if invalid_missions:
+        errors.append(
+            f"Unknown mission values {invalid_missions}; expected one of "
+            f"{list(schema.missions)}."
+        )
+    _fail(errors)
+
     return Dataset(
         mode=mode,
         schema=schema,
@@ -404,6 +423,7 @@ def load_dataset(
         status=status,
         n_unlabelled=n_unlabelled,
         n_files_without_candidates=n_without_candidates,
+        mission=mission,
     )
 
 

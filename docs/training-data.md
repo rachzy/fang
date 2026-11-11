@@ -3,6 +3,12 @@
 - **Source.** Almost all of `data/processed/` is produced by Shaula (`rachzy/shaula`), the upstream detection and
   feature-extraction pipeline: it finds transit candidates in Kepler light curves and computes their features.
   fang does no light-curve processing or downloading; it consumes Shaula's tables as they are.
+- **Missions.** Kepler (`KIC*` files) and, since 2026-11-11, TESS (`TIC*` files, Shaula branch
+  `feature/tess-lightcurves`, `data/extracted/tess-train-20261110/`, labelled against the TOI catalogue). TESS rows
+  are rebinned to Kepler's long cadence by Shaula. UNKNOWN rows on `toi_fp` stars that directly match an
+  FP-dispositioned TOI are not-planets and should be labelled FALSE-POSITIVE (`fp_source: toi:fp`); Shaula's
+  `viable`/alias relabels stay UNKNOWN. Files Shaula relabelled carry `candidate_label_original` and
+  `relabel_reason` (withheld).
 - **Shape.** One CSV per star, named `<star-name>_<YYYYMMDD>.csv`; everything before the last underscore is the
   `star_id`. `<star-name>_inverted_<YYYYMMDD>.csv` holds false positives from the inverted light curve and keeps
   the same `star_id`, so folds never split a star from its copy. `<star-name>-koi.csv` is the star's KOI catalogue

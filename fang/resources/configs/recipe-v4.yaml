@@ -19,6 +19,21 @@
 # * selected by pooled AP. With one pooled threshold the stack gave Kepler 0.968 / 0.851 and TESS
 # 0.900 / 0.540: per-mission thresholds move Kepler to the floor and buy TESS little precision for
 # most of its recall. TESS does not reach 0.95 out of sample with Shaula's current features.
+#
+# Rerun on the 2026-12-14 data (report 20261214T121607Z-a4c9226b): Shaula main after PRs #36 and #38,
+# i.e. the set above plus tess-recall-20261128 (folds 1-4, -ffi, and -rerun28, whose 5 stars replace
+# their tess-train-20261110 files) and tess-precision-20261213 (+ -ffi). 1,701 stars, 7,051
+# candidates, 788 confirmed: 388 Kepler, 400 TESS; 270 FP TOIs. Blend columns not used (absent on
+# Kepler and tess-train-20261110):
+#
+# | model       | Kepler prec | Kepler rec | Kepler R@P | TESS prec | TESS rec | TESS R@P | AP pooled |
+# |-------------|-------------|------------|------------|-----------|----------|----------|-----------|
+# | lightgbm *  |    0.954    |   0.848    |   0.856    |   0.964   |  0.462   |  0.630   |   0.922   |
+# | stack       |    0.957    |   0.866    |   0.876    |   0.945   |  0.560   |  0.585   |   0.917   |
+# | extra_trees |    0.962    |   0.711    |   0.740    |   0.950   |  0.478   |  0.405   |   0.889   |
+# | svm_rbf     |    0.953    |   0.776    |   0.848    |   0.949   |  0.420   |  0.430   |   0.888   |
+#
+# * selected by pooled AP. First run where the selected model holds 0.95 precision on TESS.
 config_version: 1
 seed: 42
 objective:

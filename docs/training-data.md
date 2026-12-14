@@ -22,7 +22,9 @@
   (`secondary_depth*`, `odd_even_depth_ratio`), eclipsing-binary checks added 2026-10-27 (`log_rho_ratio`, the
   transit-implied over catalogue stellar density; `even_odd_depth_diff_sigma`; `secondary_max_snr_any_phase`,
   `secondary_phase`, `secondary_depth_ratio` from a secondary search at all phases) and `planet_radius_rearth`. Everything else Shaula emits is listed
-  under `excluded_columns` with the reason (labels, pipeline settings, `t0`, unit-converted aliases); an unknown
+  under `excluded_columns` with the reason (labels, pipeline settings, `t0`, unit-converted aliases, and since
+  schema v5 the blend diagnostics `centroid_shift_sigma`, `centroid_offset_arcsec`, `crowdsap`, accepted but not yet
+  used); an unknown
   column is rejected until the schema is updated.
 - **Labels.** `candidate_label` maps `CONFIRMED -> 1`, `FALSE-POSITIVE -> 0`, from the literature cross-match.
   `detection_status` (`accepted`, `rejected`, `provisional`, `harmonic_duplicate`) is Shaula's own verdict and is

@@ -86,6 +86,13 @@ def build_synthetic_frame(
     # Relabelling columns appear only on files Shaula relabelled; empty here.
     frame["candidate_label_original"] = None
     frame["relabel_reason"] = None
+    # FP-TOI subtype columns appear only on TESS files; empty here.
+    frame["fp_subtype"] = None
+    frame["fp_subtype_strength"] = None
+    # Blend diagnostics: withheld from the model in schema v5.
+    frame["centroid_shift_sigma"] = np.abs(rng.normal(2.0, 1.0, size=n))
+    frame["centroid_offset_arcsec"] = np.abs(rng.normal(3.0, 2.0, size=n))
+    frame["crowdsap"] = rng.uniform(0.5, 1.0, size=n)
     frame["mission"] = "KEPLER"
     frame["secondary_scan_trials"] = rng.integers(50, 300, size=n).astype(float)
     frame["semi_major_axis_au"] = (frame["period_days"] / 365.25) ** (2 / 3)

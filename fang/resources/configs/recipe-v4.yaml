@@ -34,6 +34,17 @@
 # | svm_rbf     |    0.953    |   0.776    |   0.848    |   0.949   |  0.420   |  0.430   |   0.888   |
 #
 # * selected by pooled AP. First run where the selected model holds 0.95 precision on TESS.
+#
+# Schema v5 rerun on Shaula PR 39 (depth fix, sibling-masked secondaries and blend columns backfilled
+# everywhere; same 1,701 stars), blend columns withheld (report 20261214T180133Z-25e70fc9):
+#
+# | model       | Kepler prec | Kepler rec | Kepler R@P | TESS prec | TESS rec | TESS R@P | AP pooled |
+# |-------------|-------------|------------|------------|-----------|----------|----------|-----------|
+# | lightgbm *  |    0.956    |   0.838    |   0.871    |   0.972   |  0.432   |  0.598   |   0.925   |
+# | stack       |    0.954    |   0.863    |   0.884    |   0.951   |  0.580   |  0.558   |   0.919   |
+#
+# With the blend columns as features (report 20261214T175715Z-03be7f6f) lightgbm read Kepler 0.955 /
+# 0.869 / 0.892 and TESS 0.946 / 0.565 / 0.570 (AP pooled 0.931): below the TESS floor, so v5 withholds them.
 config_version: 1
 seed: 42
 objective:

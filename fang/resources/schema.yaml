@@ -1,5 +1,5 @@
 # Bump `schema_version` whenever `feature_columns` or `known_columns` change
-schema_version: 4
+schema_version: 5
 
 target_column: candidate_label
 status_column: detection_status
@@ -73,6 +73,9 @@ excluded_columns:
     # Shaula's relabelling of unmatched rows (TESS); present only on changed files
     - candidate_label_original
     - relabel_reason
+    # Subtype of the matched TOI false positive (EB, NEB, BEB) from ExoFOP comments; describes the label
+    - fp_subtype
+    - fp_subtype_strength
   stratum:
     # Survey the light curve came from. Thresholds and reports are set per mission;
     # never a feature
@@ -92,6 +95,13 @@ excluded_columns:
     - orbital_speed_kms
     - insolation_earth
     - equilibrium_temp_k
+  blend:
+    # Shaula's light-curve centroid test and CROWDSAP (v5, 2026-12-14). Withheld for now: as features they
+    # raised TESS recall but cut TESS precision at the threshold below 0.95 (0.946), and NEB false alarms
+    # that score high have small offsets this test cannot see. NaN on QLP files
+    - centroid_shift_sigma
+    - centroid_offset_arcsec
+    - crowdsap
   non_generalizable:
     - t0
   alias:

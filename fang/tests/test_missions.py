@@ -96,6 +96,18 @@ def test_relabel_columns_are_accepted_and_withheld(tmp_path, schema):
     assert "relabel_reason" not in dataset.features.columns
 
 
+def test_fp_subtype_columns_are_accepted_and_withheld(tmp_path, schema):
+    write_synthetic_dataset(tmp_path, n_stars=4, seed=3)
+    path = sorted(tmp_path.glob("*.csv"))[0]
+    frame = pd.read_csv(path)
+    frame["fp_subtype"] = ["EB"] + [None] * (len(frame) - 1)
+    frame["fp_subtype_strength"] = ["strong"] + [None] * (len(frame) - 1)
+    frame.to_csv(path, index=False)
+    dataset = load_dataset(tmp_path, mode="train", schema=schema)
+    assert "fp_subtype" not in dataset.features.columns
+    assert "fp_subtype_strength" not in dataset.features.columns
+
+
 # ---------------------------------------------------------------------------
 # Thresholds
 # ---------------------------------------------------------------------------

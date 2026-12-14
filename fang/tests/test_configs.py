@@ -41,7 +41,7 @@ def test_every_listed_config_is_valid():
 
 @pytest.mark.parametrize("name", ["nope", "../config", "configs/recipe-v3", ".hidden"])
 def test_unknown_config_name_lists_the_available_ones(name):
-    with pytest.raises(ConfigError, match="Available configs: default, recipe-v3"):
+    with pytest.raises(ConfigError, match="Available configs: default, recipe-v3, recipe-v4"):
         load_config(name=name)
 
 

@@ -41,7 +41,11 @@ regression as active base learners).
   single heavily weighted rows.
 - **Threshold.** Per model, the highest-recall threshold that keeps precision >= `objective.min_precision` (0.95)
   on cross-fitted training rows, taken as the median over `objective.threshold_resamples` star-bootstrap resamples
-  (a single-sample cutoff jumped with one row near the top). False positives are the costly error.
+  (a single-sample cutoff jumped with one row near the top). False positives are the costly error. Each mission
+  with >= `objective.mission_min_positives` positives gets its own threshold (others use the pooled one): one
+  pooled cutoff held Kepler at 0.97 precision but TESS at 0.87 (2026-11-11). `evaluate` writes `per_mission.csv`.
+- **Missions.** Kepler and TESS rows train one model; `mission` is never a feature. It comes from the data's
+  `mission` column, else the star-id prefix (`TIC` -> TESS), else KEPLER (schema `missions`).
 - **Selection** (`training.py`, `choose_model`): every candidate (`stack` and each base learner) is fitted and kept
   in the bundle; the best `selection.metric` (average precision, pooled held-out) ships as `selected_model`.
   In recent nested evaluations the stack scores below the best gradient-boosted learner; making it outperform them
@@ -68,13 +72,14 @@ regression as active base learners).
 - **`list_runs()` only returns runs that are safe to serve**: bundle present, run id matching
   `RUN_ID_PATTERN`, sidecars parsing to mappings with a finite numeric threshold, a numeric schema version
   and a non-empty `selected_model`; it also range-checks sidecar values (threshold in [0, 1], int32
-  `schema_version`) and requires the run's `schema_version` to equal the installed schema's. Everything else is skipped, with `logger.debug` when sidecars are not
+  `schema_version`, optional `mission_thresholds` each in [0, 1]) and requires the run's `schema_version` to equal the installed schema's. Everything else is skipped, with `logger.debug` when sidecars are not
   written yet and `logger.warning` when they are malformed. It must never load `model.joblib`: it sits on a
   request path. This took three rounds of hardening; do not loosen it without reading why
   (`git log -- fang/service.py`).
 - **Schema.** `fang/resources/schema.yaml` is the contract with Shaula, the upstream feature-extraction
-  pipeline. Bump `schema_version` whenever `feature_columns` changes. `predict_dataset` hard-fails on a
-  mismatch between the data and the model.
+  pipeline. Bump `schema_version` whenever `feature_columns` changes. v4 (2026-11-11) dropped `cadence_hours`
+  (0.500 h marked TESS FFI stars, all negatives) and accepts `mission` plus Shaula's relabel columns.
+  `predict_dataset` hard-fails on a mismatch between the data and the model.
 - **Pre-rename models.** Bundles trained when the import name was `src` cannot be unpickled and must be
   retrained; `ModelBundle.load` reports this as `SchemaVersionError`.
 - **Runs are immutable.** Each training run is a directory `models/<run_id>/`. `models/` is git-ignored.

@@ -485,3 +485,35 @@ def test_missing_features_come_back_as_none_and_records_are_json_safe(
         json.dumps(record, allow_nan=False)
         assert isinstance(record["prob_stack"], float)
         assert 0.0 <= record["prob_stack"] <= 1.0
+
+
+def _write_mission_thresholds(directory, value):
+    payload = json.loads((directory / "threshold.json").read_text())
+    payload["mission_thresholds"] = value
+    (directory / "threshold.json").write_text(json.dumps(payload))
+
+
+def test_mission_thresholds_are_listed(tmp_path):
+    run = _write_run(tmp_path, "20261111T120000Z-abcd1234")
+    _write_mission_thresholds(run, {"KEPLER": 0.4, "TESS": 0.8})
+    (info,) = list_runs(tmp_path)
+    assert info.mission_thresholds == {"KEPLER": 0.4, "TESS": 0.8}
+
+
+def test_runs_without_mission_thresholds_list_an_empty_mapping(tmp_path):
+    _write_run(tmp_path, "20261111T120000Z-abcd1234")
+    (info,) = list_runs(tmp_path)
+    assert info.mission_thresholds == {}
+
+
+@pytest.mark.parametrize(
+    "value",
+    [[0.4], {"TESS": 1.5}, {"TESS": float("nan")}, {"TESS": True}, {"": 0.5}, {"TESS": "x"}],
+)
+def test_bad_mission_thresholds_skip_the_run(tmp_path, value):
+    run = _write_run(tmp_path, "20261111T120000Z-abcd1234")
+    payload = json.loads((run / "threshold.json").read_text())
+    payload["mission_thresholds"] = value
+    # json.dumps writes NaN as a bare literal, which json.loads accepts again.
+    (run / "threshold.json").write_text(json.dumps(payload))
+    assert list_runs(tmp_path) == []

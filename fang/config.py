@@ -50,6 +50,14 @@ class Config:
         return int(self.data["objective"].get("threshold_resamples", 0))
 
     @property
+    def mission_min_positives(self) -> int:
+        """Positives a mission needs among cross-fitted rows for its own threshold.
+
+        0 disables per-mission thresholds: every row uses the pooled one.
+        """
+        return int(self.data["objective"].get("mission_min_positives", 0))
+
+    @property
     def weighted_metrics(self) -> bool:
         return bool(self.data["objective"].get("weighted_metrics", True))
 
@@ -209,6 +217,12 @@ def _validate(config: Config) -> None:
         raise ConfigError(
             "objective.threshold_resamples must be 0 or more; "
             f"got {config.threshold_resamples}."
+        )
+
+    if config.mission_min_positives < 0:
+        raise ConfigError(
+            "objective.mission_min_positives must be 0 or more; "
+            f"got {config.mission_min_positives}."
         )
 
     selection = config.selection

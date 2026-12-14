@@ -11,9 +11,11 @@ from fang.schema import load_schema
 
 WITHHELD = {
     "supervision": ["candidate_label", "detection_status", "matched_target",
-                    "matched_period_ratio", "fp_source"],
+                    "matched_period_ratio", "fp_source", "candidate_label_original",
+                    "relabel_reason"],
+    "stratum": ["mission"],
     "pipeline_control": ["mes_threshold_used", "is_provisional_detection",
-                         "secondary_scan_trials"],
+                         "secondary_scan_trials", "cadence_hours"],
     "stellar_context": ["semi_major_axis_au", "orbital_speed_kms", "insolation_earth",
                         "equilibrium_temp_k"],
     "non_generalizable": ["t0"],
@@ -93,3 +95,32 @@ def test_label_mapping_must_be_binary(tmp_path, schema):
 def test_missing_schema_file(tmp_path):
     with pytest.raises(ConfigError, match="not found"):
         load_schema(tmp_path / "nope.yaml")
+
+
+def test_cadence_hours_is_not_a_feature(schema):
+    """On TESS, 0.500 h marked 30-min FFI stars, none of them planet hosts in the 2026-11-10 set."""
+    assert "cadence_hours" not in schema.feature_columns
+    assert "cadence_hours" in schema.withheld_columns
+
+
+@pytest.mark.parametrize(
+    ("star_id", "expected"),
+    [("TIC123456", "TESS"), ("KIC5088536", "KEPLER"), ("Kepler-10", "KEPLER")],
+)
+def test_mission_is_inferred_from_the_star_id(schema, star_id, expected):
+    assert schema.infer_mission(star_id) == expected
+
+
+def test_mission_column_cannot_be_a_feature(tmp_path, schema):
+    payload = schema.to_dict()
+    payload["excluded_columns"]["stratum"] = []
+    payload["feature_columns"].append("mission")
+    with pytest.raises(ConfigError, match="must not be a feature"):
+        load_schema(_write(tmp_path, payload))
+
+
+def test_mission_default_must_be_a_listed_mission(tmp_path, schema):
+    payload = schema.to_dict()
+    payload["missions"]["default"] = "K2"
+    with pytest.raises(ConfigError, match="not in values"):
+        load_schema(_write(tmp_path, payload))

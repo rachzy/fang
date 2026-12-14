@@ -1,5 +1,5 @@
 # Bump `schema_version` whenever `feature_columns` or `known_columns` change
-schema_version: 3
+schema_version: 4
 
 target_column: candidate_label
 status_column: detection_status
@@ -31,7 +31,6 @@ feature_columns:
   - acf_lag_6h
   - acf_lag_12h
   - acf_lag_24h
-  - cadence_hours
   - depth_mean_per_transit
   - depth_std_per_transit
   - npts_transit_median
@@ -71,11 +70,21 @@ excluded_columns:
     - matched_target
     - matched_period_ratio
     - fp_source
+    # Shaula's relabelling of unmatched rows (TESS); present only on changed files
+    - candidate_label_original
+    - relabel_reason
+  stratum:
+    # Survey the light curve came from. Thresholds and reports are set per mission;
+    # never a feature
+    - mission
   pipeline_control:
     - mes_threshold_used
     - is_provisional_detection
     # Number of phase positions the secondary scan tried; set by the scan, not the signal
     - secondary_scan_trials
+    # Kepler's 29.4 min on every Kepler row; on TESS 0.500 marks 30-min FFI stars, which
+    # had no planet hosts in the 2026-11-10 TESS set, so it acted as a label proxy (v4)
+    - cadence_hours
   stellar_context:
     # Built from catalogue stellar mass and luminosity; they describe the host more than the
     # signal, and KOI false-positive stars differ from planet hosts by how targets were chosen
@@ -96,6 +105,18 @@ excluded_columns:
     - planet_radius_rjup
     # log_rho_ratio carries it, divided by the catalogue density
     - rho_star_transit
+
+# Mission of each row: read from `column` when present, else from the star id prefix,
+# else `default`. Values are upper-cased and must be listed in `values`.
+missions:
+  column: mission
+  values:
+    - KEPLER
+    - TESS
+  default: KEPLER
+  star_id_prefixes:
+    TIC: TESS
+    KIC: KEPLER
 
 # Columns required to be present in every input file, per CLI mode.
 required_columns:

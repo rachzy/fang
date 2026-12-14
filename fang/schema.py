@@ -7,6 +7,8 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+import pandas as pd
 import yaml
 
 from .errors import ConfigError
@@ -27,6 +29,10 @@ class FeatureSchema:
     excluded_columns: dict[str, tuple[str, ...]]
     required_columns: dict[str, tuple[str, ...]]
     unlabelled_values: tuple[str, ...] = ()
+    mission_column: str | None = None
+    missions: tuple[str, ...] = ()
+    default_mission: str | None = None
+    mission_prefixes: dict[str, str] = field(default_factory=dict)
     source: Path | None = field(default=None, compare=False)
 
     @property
@@ -49,6 +55,35 @@ class FeatureSchema:
             )
         return self.required_columns[mode]
 
+    def infer_mission(self, star_id: str) -> str | None:
+        """Mission implied by a star id prefix (``TIC`` -> TESS), else the default."""
+        for prefix, mission in self.mission_prefixes.items():
+            if str(star_id).upper().startswith(prefix.upper()):
+                return mission
+        return self.default_mission
+
+    def resolve_missions(
+        self, frame: pd.DataFrame, star_ids: np.ndarray
+    ) -> tuple[np.ndarray, list[str]]:
+        """Each row's mission and any values outside ``missions``.
+
+        The mission column wins where it is filled; empty cells and files
+        without the column fall back to :meth:`infer_mission`.
+        """
+        inferred = np.array([self.infer_mission(s) for s in star_ids], dtype=object)
+        if self.mission_column and self.mission_column in frame.columns:
+            given = frame[self.mission_column]
+            filled = given.notna() & given.astype(str).str.strip().ne("")
+            values = np.where(
+                filled.to_numpy(), given.astype(str).str.strip().str.upper().to_numpy(), inferred
+            ).astype(object)
+        else:
+            values = inferred
+        if not self.missions:
+            return values, []
+        invalid = sorted({str(v) for v in values if v not in self.missions})
+        return values, invalid
+
     def positive_labels(self) -> tuple[str, ...]:
         return tuple(k for k, v in self.label_mapping.items() if v == 1)
 
@@ -63,6 +98,12 @@ class FeatureSchema:
             "excluded_columns": {k: list(v) for k, v in self.excluded_columns.items()},
             "required_columns": {k: list(v) for k, v in self.required_columns.items()},
             "unlabelled_values": list(self.unlabelled_values),
+            "missions": {
+                "column": self.mission_column,
+                "values": list(self.missions),
+                "default": self.default_mission,
+                "star_id_prefixes": dict(self.mission_prefixes),
+            },
         }
 
 
@@ -88,6 +129,9 @@ def load_schema(path: str | Path | None = None) -> FeatureSchema:
     resolved = Path(path) if path is not None else None
     data = _read_yaml(resolved)
 
+    missions = data.get("missions") or {}
+    if not isinstance(missions, dict):
+        raise ConfigError("Schema key 'missions' must be a mapping.")
     try:
         schema = FeatureSchema(
             schema_version=int(data["schema_version"]),
@@ -105,6 +149,17 @@ def load_schema(path: str | Path | None = None) -> FeatureSchema:
                 for k, v in (data.get("required_columns") or {}).items()
             },
             unlabelled_values=tuple(str(v) for v in (data.get("unlabelled_values") or [])),
+            mission_column=(
+                str(missions["column"]) if missions.get("column") is not None else None
+            ),
+            missions=tuple(str(v).upper() for v in (missions.get("values") or [])),
+            default_mission=(
+                str(missions["default"]).upper() if missions.get("default") is not None else None
+            ),
+            mission_prefixes={
+                str(k): str(v).upper()
+                for k, v in (missions.get("star_id_prefixes") or {}).items()
+            },
             source=resolved,
         )
     except KeyError as exc:  # pragma: no cover - defensive
@@ -141,4 +196,23 @@ def _check_schema_consistency(schema: FeatureSchema) -> None:
         if missing:
             raise ConfigError(
                 f"required_columns[{mode!r}] references unknown columns: {missing}"
+            )
+
+    if schema.mission_column is not None:
+        if schema.mission_column in features:
+            raise ConfigError(
+                f"Mission column {schema.mission_column!r} must not be a feature; "
+                "list it under excluded_columns."
+            )
+        if schema.mission_column not in schema.withheld_columns:
+            raise ConfigError(
+                f"Mission column {schema.mission_column!r} must be listed under "
+                "excluded_columns so data files may carry it."
+            )
+    if schema.missions:
+        named = [schema.default_mission, *schema.mission_prefixes.values()]
+        unknown = sorted({m for m in named if m is not None and m not in schema.missions})
+        if unknown:
+            raise ConfigError(
+                f"missions.default / star_id_prefixes name missions not in values: {unknown}"
             )

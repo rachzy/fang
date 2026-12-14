@@ -18,7 +18,7 @@ from fang.schema import FeatureSchema, load_schema
 
 # Features that carry real signal in the synthetic data; the rest are noise.
 SIGNAL_FEATURES = ("snr_global", "MES", "max_mes", "depth_stability", "vshape_metric")
-CONSTANT_FEATURE = "cadence_hours"
+CONSTANT_FEATURE = "acf_lag_24h"
 SPARSE_FEATURE = "ingress_egress_asymmetry"
 
 
@@ -82,6 +82,11 @@ def build_synthetic_frame(
     frame["snr_per_transit_std"] = frame["SES_std"]
     frame["planet_radius_rjup"] = frame["planet_radius_rearth"] / 11.209
     frame["rho_star_transit"] = np.abs(rng.normal(1.4, 0.5, size=n))
+    frame["cadence_hours"] = 0.4904
+    # Relabelling columns appear only on files Shaula relabelled; empty here.
+    frame["candidate_label_original"] = None
+    frame["relabel_reason"] = None
+    frame["mission"] = "KEPLER"
     frame["secondary_scan_trials"] = rng.integers(50, 300, size=n).astype(float)
     frame["semi_major_axis_au"] = (frame["period_days"] / 365.25) ** (2 / 3)
     frame["orbital_speed_kms"] = 29.8 / np.sqrt(frame["semi_major_axis_au"])

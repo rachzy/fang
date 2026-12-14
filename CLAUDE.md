@@ -79,9 +79,10 @@ regression as active base learners).
 - **Schema.** `fang/resources/schema.yaml` is the contract with Shaula, the upstream feature-extraction
   pipeline. Bump `schema_version` whenever `feature_columns` changes. v4 (2026-11-11) dropped `cadence_hours`
   (0.500 h marked TESS FFI stars, all negatives) and accepts `mission` plus Shaula's relabel columns. v5
-  (2026-12-14) accepts Shaula's blend columns (`centroid_shift_sigma`, `centroid_offset_arcsec`, `crowdsap`) but
-  withholds them (group `blend`: as features they cut TESS precision below 0.95), and withholds
-  `fp_subtype`/`fp_subtype_strength`.
+  (2026-12-14) adds Shaula's blend columns `centroid_shift_sigma` and `crowdsap` (NaN on QLP files), withholds
+  `centroid_offset_arcsec` (group `blend`: noisy for shallow signals, it cost TESS precision) and
+  `fp_subtype`/`fp_subtype_strength`. Its recipe is `recipe-v5`: recipe v4 with `min_precision` 0.96, since at
+  0.95 held-out TESS precision with the blend features sat on the floor.
   `predict_dataset` hard-fails on a mismatch between the data and the model.
 - **Pre-rename models.** Bundles trained when the import name was `src` cannot be unpickled and must be
   retrained; `ModelBundle.load` reports this as `SchemaVersionError`.

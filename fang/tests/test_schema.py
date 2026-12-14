@@ -18,7 +18,7 @@ WITHHELD = {
                          "secondary_scan_trials", "cadence_hours"],
     "stellar_context": ["semi_major_axis_au", "orbital_speed_kms", "insolation_earth",
                         "equilibrium_temp_k"],
-    "blend": ["centroid_shift_sigma", "centroid_offset_arcsec", "crowdsap"],
+    "blend": ["centroid_offset_arcsec"],
     "non_generalizable": ["t0"],
     "alias": ["duration_days", "scale_skewness", "scale_kurtosis",
               "scale_outlier_resistance", "snr_per_transit_mean",

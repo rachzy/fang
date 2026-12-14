@@ -61,6 +61,10 @@ feature_columns:
   - secondary_max_snr_any_phase
   - secondary_phase
   - secondary_depth_ratio
+  # Blend diagnostics from the light-curve file's centroids and CROWDSAP header (Shaula, v5,
+  # 2026-12-14). NaN where the file carries neither (QLP FFI light curves)
+  - centroid_shift_sigma
+  - crowdsap
 
 # Columns that are present in the processed CSVs but deliberately excluded from every model
 excluded_columns:
@@ -96,12 +100,9 @@ excluded_columns:
     - insolation_earth
     - equilibrium_temp_k
   blend:
-    # Shaula's light-curve centroid test and CROWDSAP (v5, 2026-12-14). Withheld for now: as features they
-    # raised TESS recall but cut TESS precision at the threshold below 0.95 (0.946), and NEB false alarms
-    # that score high have small offsets this test cannot see. NaN on QLP files
-    - centroid_shift_sigma
+    # Shift / (depth x CROWDSAP) x pixel scale: noisy for shallow signals. As a feature it let false
+    # alarms with 7-19" offsets through and cost TESS precision (0.946 vs 0.953 without it, 2026-12-14)
     - centroid_offset_arcsec
-    - crowdsap
   non_generalizable:
     - t0
   alias:

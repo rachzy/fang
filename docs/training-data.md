@@ -3,6 +3,26 @@
 - **Source.** Almost all of `data/processed/` is produced by Shaula (`rachzy/shaula`), the upstream detection and
   feature-extraction pipeline: it finds transit candidates in Kepler light curves and computes their features.
   fang does no light-curve processing or downloading; it consumes Shaula's tables as they are.
+- **Getting it.** Since 2026-12-15 Shaula no longer tracks `data/extracted/` in git: it commits the same data as
+  Parquet under `data/store/` (`features/<batch>.parquet`, one row per candidate, plus `files/<batch>.parquet`,
+  which lets `unpack` rewrite every CSV byte-for-byte; Shaula's `docs/data.md` has the details). fang reads only
+  per-star CSVs in one flat directory (`discover_files` does not recurse), so unpack first:
+
+  ```bash
+  git clone https://github.com/rachzy/shaula && cd shaula
+  uv sync && uv run shaula-data unpack     # writes data/extracted/ (re-run after every pull)
+  mkdir -p ../fang/data/processed/train
+  cp data/extracted/KIC*.csv ../fang/data/processed/train/
+  for d in data/extracted/tess-*/; do cp "$d"TIC*.csv ../fang/data/processed/train/; done
+  ```
+
+  Batches are `kepler` (the `KIC*` CSVs at the top of `data/extracted/`) and one subfolder per TESS pull
+  (`tess-train-20261110`, `tess-recall-20261128[-ffi]`, `tess-precision-20261213[-ffi]`, `tess-lowmes-20261215`).
+  File names never collide across batches; skip the done lists and logs, which are not CSVs. On Shaula `b097c01`
+  this gives 3,643 files, 1,789 stars and 7,440 labelled rows (875 CONFIRMED), and passes
+  `fang validate --mode train` on schema v6. For quick analysis without unpacking,
+  `pd.read_parquet("data/store/features")` gives every row with `batch`, `star`, `inverted`, `run_date`,
+  `source_file` and `row` in front of the feature columns (a column a batch never had is null there).
 - **Missions.** Kepler (`KIC*` files) and, since 2026-11-11, TESS (`TIC*` files, Shaula branch
   `feature/tess-lightcurves`, `data/extracted/tess-train-20261110/`, labelled against the TOI catalogue). TESS rows
   are rebinned to Kepler's long cadence by Shaula. UNKNOWN rows on `toi_fp` stars that directly match an
@@ -14,8 +34,8 @@
   the same `star_id`, so folds never split a star from its copy. `<star-name>-koi.csv` is the star's KOI catalogue
   extract and is ignored. A blank file means Shaula found no candidates. Each row's `fp_source` says how its
   label was matched and is withheld as supervision; `UNKNOWN` labels are dropped for training.
-- **Size.** One row per candidate signal. Today: 219 KIC stars with candidates in `train/` (824 labelled rows, 116
-  CONFIRMED, 288 of the 708 false positives from inverted copies), 10 in `test/`, so every metric is still noisy.
+- **Size.** One row per candidate signal. On Shaula `b097c01` (2026-12-15): 1,789 stars (Kepler and TESS), 7,440
+  labelled rows, 875 CONFIRMED and 6,565 false positives (about 7.5:1), so metrics are still noisy per mission.
 - **Columns.** 42 numeric features reach a model (`feature_columns` in `schema.yaml`): orbital and transit shape
   (`period_days`, `duration_hours`, `vshape_metric`, `ingress_egress_asymmetry`), signal strength (`MES`, `SES_*`,
   `snr_global`, `cdpp_*`), noise and autocorrelation (`local_noise`, `acf_lag_*`), false-positive diagnostics

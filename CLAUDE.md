@@ -18,7 +18,9 @@ Its output, `potential_probability`, is a screening score learned from literatur
 ## Training data
 
 See [docs/training-data.md](docs/training-data.md): source (mostly Shaula, `rachzy/shaula`), file layout,
-features and labels.
+features and labels. Shaula keeps its data in git as Parquet (`data/store/`, one pair per batch, since 2026-12-15);
+fang still reads per-star CSVs, so run `uv run shaula-data unpack` in a Shaula checkout and copy the CSVs flat into
+one fang data directory (steps in the doc). Never point fang at `data/store/` itself.
 
 ## The model
 

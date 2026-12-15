@@ -20,6 +20,12 @@
 # Replaying other threshold rules on the saved cross-fitted scores (per-mission targets 0.95-0.97,
 # 30th-50th percentile of the bootstrap thresholds) found nothing that beat this while holding 0.95 on
 # both missions in every seed. The TESS margin is thin (0.952 in two seeds).
+#
+# Schema v6 rerun on Shaula main after PR 41 (+89 low-MES TESS hosts: 1,789 stars, 875 confirmed, 487 TESS;
+# new EB phase-curve / secondary-limit / neighbour columns withheld; seed 42, report 20261215T171629Z-94b01073):
+# stack Kepler 0.958 / 0.871, TESS 0.959 / 0.573 (279 TP / 12 FP), TESS AP 0.885. The new columns as
+# features (073c3be0): TESS 0.962 / 0.526, AP 0.888; with the offset and its error too (48d2d8cd): 0.967 /
+# 0.534; with Gaia RUWE / non_single_star / ipd_frac_multi_peak joined per star (7d0cca25): 0.961 / 0.511.
 config_version: 1
 seed: 42
 objective:

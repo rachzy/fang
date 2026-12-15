@@ -24,8 +24,9 @@
   `secondary_phase`, `secondary_depth_ratio` from a secondary search at all phases) and `planet_radius_rearth`. Everything else Shaula emits is listed
   under `excluded_columns` with the reason (labels, pipeline settings, `t0`, unit-converted aliases, and the noisy
   blend offset `centroid_offset_arcsec`); schema v5 added the blend diagnostics `centroid_shift_sigma` and `crowdsap`
-  as features; an unknown
-  column is rejected until the schema is updated.
+  as features; schema v6 accepts and withholds Shaula's EB phase-curve, secondary-limit and neighbour columns
+  (they did not lift TESS in the 2026-12-15 evaluation); an unknown column is rejected until the schema is updated.
+  Shaula's per-star Gaia binarity table (`data/stars/gaia_binarity.csv`) is not read.
 - **Labels.** `candidate_label` maps `CONFIRMED -> 1`, `FALSE-POSITIVE -> 0`, from the literature cross-match.
   `detection_status` (`accepted`, `rejected`, `provisional`, `harmonic_duplicate`) is Shaula's own verdict and is
   never a feature. The KIC dataset is imbalanced towards false positives (about 6:1); the ratio of FP to TP is a known weak point.

@@ -89,8 +89,19 @@ def build_synthetic_frame(
     # FP-TOI subtype columns appear only on TESS files; empty here.
     frame["fp_subtype"] = None
     frame["fp_subtype_strength"] = None
-    # Blend offset: withheld from the model in schema v5.
+    # Blend offset and neighbour columns: withheld from the model.
     frame["centroid_offset_arcsec"] = np.abs(rng.normal(3.0, 2.0, size=n))
+    frame["centroid_offset_err_arcsec"] = np.abs(rng.normal(1.0, 0.5, size=n))
+    frame["min_neighbour_required_depth"] = rng.uniform(0.01, 100.0, size=n)
+    frame["min_neighbour_sep_arcsec"] = rng.uniform(1.0, 42.0, size=n)
+    frame["n_neighbours"] = rng.integers(0, 20, size=n).astype(float)
+    # EB phase-curve columns: withheld in schema v6.
+    for column in ("ellipsoidal", "beaming", "reflection"):
+        frame[f"{column}_amp_ppm"] = rng.normal(0.0, 50.0, size=n)
+        frame[f"{column}_snr"] = rng.normal(0.0, 1.0, size=n)
+    frame["ellipsoidal_depth_ratio"] = rng.normal(0.0, 0.05, size=n)
+    frame["secondary_depth_upper_3sigma"] = np.abs(rng.normal(1e-4, 5e-5, size=n))
+    frame["secondary_depth_limit_ratio"] = rng.uniform(0.0, 0.5, size=n)
     frame["mission"] = "KEPLER"
     frame["secondary_scan_trials"] = rng.integers(50, 300, size=n).astype(float)
     frame["semi_major_axis_au"] = (frame["period_days"] / 365.25) ** (2 / 3)

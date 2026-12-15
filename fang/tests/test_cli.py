@@ -260,7 +260,7 @@ def test_unknown_config_name_lists_the_available_ones(command, train_dir, tmp_pa
     )
     assert result.exit_code == 1
     assert "Unknown config name 'nope'" in result.stderr
-    assert "default, recipe-v3, recipe-v4, recipe-v5" in result.stderr
+    assert "default, recipe-v3, recipe-v4, recipe-v5, recipe-v6" in result.stderr
     assert list(tmp_path.iterdir()) == []
 
 

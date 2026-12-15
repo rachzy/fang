@@ -1,5 +1,5 @@
 # Bump `schema_version` whenever `feature_columns` or `known_columns` change
-schema_version: 5
+schema_version: 6
 
 target_column: candidate_label
 status_column: detection_status
@@ -103,6 +103,28 @@ excluded_columns:
     # Shift / (depth x CROWDSAP) x pixel scale: noisy for shallow signals. As a feature it let false
     # alarms with 7-19" offsets through and cost TESS precision (0.946 vs 0.953 without it, 2026-12-14)
     - centroid_offset_arcsec
+    # Its 1-sigma error (Shaula, 2026-12-15); without centroid systematics it reads > 3 sigma on 42% of
+    # TESS planets, and with the offset as a feature TESS AP did not move (v6 eval, 2026-12-15)
+    - centroid_offset_err_arcsec
+    # Smallest eclipse depth a TIC neighbour would need to make the dip, its separation, and the count.
+    # A loose lower bound (two thirds of TESS planets have a neighbour that could make the dip); as
+    # features they did not lift TESS AP (0.888 vs 0.885 withheld, 2026-12-15)
+    - min_neighbour_required_depth
+    - min_neighbour_sep_arcsec
+    - n_neighbours
+  eb_phase_curve:
+    # Ellipsoidal, beaming and reflection fits at P, and a 3-sigma limit on the secondary depth
+    # (Shaula, 2026-12-15). The hot-Jupiter-like EB false alarms read ellipsoidal SNR ~0, so these
+    # don't reach them; as features TESS AP stayed flat and recall at threshold fell (v6 eval)
+    - ellipsoidal_amp_ppm
+    - ellipsoidal_snr
+    - beaming_amp_ppm
+    - beaming_snr
+    - reflection_amp_ppm
+    - reflection_snr
+    - ellipsoidal_depth_ratio
+    - secondary_depth_upper_3sigma
+    - secondary_depth_limit_ratio
   non_generalizable:
     - t0
   alias:

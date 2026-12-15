@@ -1,5 +1,5 @@
 # Bump `schema_version` whenever `feature_columns` or `known_columns` change
-schema_version: 4
+schema_version: 5
 
 target_column: candidate_label
 status_column: detection_status
@@ -61,6 +61,10 @@ feature_columns:
   - secondary_max_snr_any_phase
   - secondary_phase
   - secondary_depth_ratio
+  # Blend diagnostics from the light-curve file's centroids and CROWDSAP header (Shaula, v5,
+  # 2026-12-14). NaN where the file carries neither (QLP FFI light curves)
+  - centroid_shift_sigma
+  - crowdsap
 
 # Columns that are present in the processed CSVs but deliberately excluded from every model
 excluded_columns:
@@ -73,6 +77,9 @@ excluded_columns:
     # Shaula's relabelling of unmatched rows (TESS); present only on changed files
     - candidate_label_original
     - relabel_reason
+    # Subtype of the matched TOI false positive (EB, NEB, BEB) from ExoFOP comments; describes the label
+    - fp_subtype
+    - fp_subtype_strength
   stratum:
     # Survey the light curve came from. Thresholds and reports are set per mission;
     # never a feature
@@ -92,6 +99,10 @@ excluded_columns:
     - orbital_speed_kms
     - insolation_earth
     - equilibrium_temp_k
+  blend:
+    # Shift / (depth x CROWDSAP) x pixel scale: noisy for shallow signals. As a feature it let false
+    # alarms with 7-19" offsets through and cost TESS precision (0.946 vs 0.953 without it, 2026-12-14)
+    - centroid_offset_arcsec
   non_generalizable:
     - t0
   alias:

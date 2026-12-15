@@ -48,8 +48,8 @@ regression as active base learners).
   `mission` column, else the star-id prefix (`TIC` -> TESS), else KEPLER (schema `missions`).
 - **Selection** (`training.py`, `choose_model`): every candidate (`stack` and each base learner) is fitted and kept
   in the bundle; the best `selection.metric` (average precision, pooled held-out) ships as `selected_model`.
-  In recent nested evaluations the stack scores below the best gradient-boosted learner; making it outperform them
-  without overfitting is an open goal.
+  In recent nested evaluations the stack scores at or just below LightGBM on AP but flags more planets at its
+  threshold; `recipe-v6` pins it (`selection.strategy: stack`, 2026-12-15, four seeds in its header).
 - **Evaluation** (`evaluate.py`): nested `StratifiedGroupKFold` grouped by `star_id` (5 outer, 3 inner; never
   below 3/2, else `DataDiversityError`). Never split candidates of one star across folds: they share a light curve.
   Reports star-bootstrap CIs, permutation importance on held-out stars, calibration and per-star tables.
@@ -82,7 +82,7 @@ regression as active base learners).
   (2026-12-14) adds Shaula's blend columns `centroid_shift_sigma` and `crowdsap` (NaN on QLP files), withholds
   `centroid_offset_arcsec` (group `blend`: noisy for shallow signals, it cost TESS precision) and
   `fp_subtype`/`fp_subtype_strength`. Its recipe is `recipe-v5`: recipe v4 with `min_precision` 0.96, since at
-  0.95 held-out TESS precision with the blend features sat on the floor.
+  0.95 held-out TESS precision with the blend features sat on the floor. `recipe-v6` is recipe v5 shipping the stack.
   `predict_dataset` hard-fails on a mismatch between the data and the model.
 - **Pre-rename models.** Bundles trained when the import name was `src` cannot be unpickled and must be
   retrained; `ModelBundle.load` reports this as `SchemaVersionError`.

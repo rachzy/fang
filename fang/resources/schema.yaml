@@ -1,5 +1,5 @@
 # Bump `schema_version` whenever `feature_columns` or `known_columns` change
-schema_version: 6
+schema_version: 7
 
 target_column: candidate_label
 status_column: detection_status
@@ -80,6 +80,11 @@ excluded_columns:
     # Subtype of the matched TOI false positive (EB, NEB, BEB) from ExoFOP comments; describes the label
     - fp_subtype
     - fp_subtype_strength
+    # Shaula's epoch check on CONFIRMED matches (v7, 2026-12-18): hours between the row's epoch
+    # and the nearest shared transit with the catalogue planet, and its verdict. Rows that fail
+    # are relabelled UNKNOWN; both describe the label
+    - epoch_residual_hours
+    - epoch_check
   stratum:
     # Survey the light curve came from. Thresholds and reports are set per mission;
     # never a feature

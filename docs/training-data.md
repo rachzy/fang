@@ -18,9 +18,9 @@
 
   Batches are `kepler` (the `KIC*` CSVs at the top of `data/extracted/`) and one subfolder per TESS pull
   (`tess-train-20261110`, `tess-recall-20261128[-ffi]`, `tess-precision-20261213[-ffi]`, `tess-lowmes-20261215`).
-  File names never collide across batches; skip the done lists and logs, which are not CSVs. On Shaula `b097c01`
-  this gives 3,643 files, 1,789 stars and 7,440 labelled rows (875 CONFIRMED), and passes
-  `fang validate --mode train` on schema v6. For quick analysis without unpacking,
+  File names never collide across batches; skip the done lists and logs, which are not CSVs. On Shaula `e64a296`
+  (PR 46, epoch check) this gives 3,643 files, 1,788 stars and 7,396 labelled rows (831 CONFIRMED), and passes
+  `fang validate --mode train` on schema v7. For quick analysis without unpacking,
   `pd.read_parquet("data/store/features")` gives every row with `batch`, `star`, `inverted`, `run_date`,
   `source_file` and `row` in front of the feature columns (a column a batch never had is null there).
 - **Missions.** Kepler (`KIC*` files) and, since 2026-11-11, TESS (`TIC*` files, Shaula branch
@@ -45,11 +45,13 @@
   under `excluded_columns` with the reason (labels, pipeline settings, `t0`, unit-converted aliases, and the noisy
   blend offset `centroid_offset_arcsec`); schema v5 added the blend diagnostics `centroid_shift_sigma` and `crowdsap`
   as features; schema v6 accepts and withholds Shaula's EB phase-curve, secondary-limit and neighbour columns
-  (they did not lift TESS in the 2026-12-15 evaluation); an unknown column is rejected until the schema is updated.
+  (they did not lift TESS in the 2026-12-15 evaluation); schema v7 accepts and withholds Shaula's epoch check
+  (`epoch_residual_hours`, `epoch_check`); an unknown column is rejected until the schema is updated.
   Shaula's per-star Gaia binarity table (`data/stars/gaia_binarity.csv`) is not read.
 - **Labels.** `candidate_label` maps `CONFIRMED -> 1`, `FALSE-POSITIVE -> 0`, from the literature cross-match.
   `detection_status` (`accepted`, `rejected`, `provisional`, `harmonic_duplicate`) is Shaula's own verdict and is
-  never a feature. The KIC dataset is imbalanced towards false positives (about 6:1); the ratio of FP to TP is a known weak point.
+  never a feature. Since Shaula PR 46 a CONFIRMED match must also share a transit with the catalogue planet
+  (`epoch_check`); period-only matches that don't are UNKNOWN. The KIC dataset is imbalanced towards false positives (about 6:1); the ratio of FP to TP is a known weak point.
 - Every labelled row feeds base learners, the meta-model, threshold selection and reported metrics alike, because
   `predict` scores every row too. An earlier rule that dropped rows below `mes_threshold_used` from the meta stage
   was removed once those rows turned out to be almost all false positives.

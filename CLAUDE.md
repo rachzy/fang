@@ -87,6 +87,8 @@ regression as active base learners).
   0.95 held-out TESS precision with the blend features sat on the floor. `recipe-v6` is recipe v5 shipping the stack.
   v6 (2026-12-15) accepts and withholds Shaula's EB phase-curve, secondary-limit, neighbour and offset-error columns
   (groups `blend`, `eb_phase_curve`): as features they left TESS AP flat and cut recall at the threshold.
+  v7 (2026-12-18) accepts and withholds Shaula's epoch check (`epoch_residual_hours`, `epoch_check`, supervision):
+  CONFIRMED rows that match a planet's period but not its transit times are now UNKNOWN (Shaula PR 46).
   `predict_dataset` hard-fails on a mismatch between the data and the model.
 - **Pre-rename models.** Bundles trained when the import name was `src` cannot be unpickled and must be
   retrained; `ModelBundle.load` reports this as `SchemaVersionError`.

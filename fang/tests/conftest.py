@@ -95,6 +95,9 @@ def build_synthetic_frame(
     frame["min_neighbour_required_depth"] = rng.uniform(0.01, 100.0, size=n)
     frame["min_neighbour_sep_arcsec"] = rng.uniform(1.0, 42.0, size=n)
     frame["n_neighbours"] = rng.integers(0, 20, size=n).astype(float)
+    # Epoch check on CONFIRMED matches: supervision, withheld since schema v7.
+    frame["epoch_residual_hours"] = np.abs(rng.normal(0.0, 0.5, size=n))
+    frame["epoch_check"] = "pass"
     # EB phase-curve columns: withheld in schema v6.
     for column in ("ellipsoidal", "beaming", "reflection"):
         frame[f"{column}_amp_ppm"] = rng.normal(0.0, 50.0, size=n)

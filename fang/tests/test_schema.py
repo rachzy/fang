@@ -12,7 +12,8 @@ from fang.schema import load_schema
 WITHHELD = {
     "supervision": ["candidate_label", "detection_status", "matched_target",
                     "matched_period_ratio", "fp_source", "candidate_label_original",
-                    "relabel_reason", "fp_subtype", "fp_subtype_strength"],
+                    "relabel_reason", "fp_subtype", "fp_subtype_strength",
+                    "epoch_residual_hours", "epoch_check"],
     "stratum": ["mission"],
     "pipeline_control": ["mes_threshold_used", "is_provisional_detection",
                          "secondary_scan_trials", "cadence_hours"],

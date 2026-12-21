@@ -13,7 +13,7 @@ import typer
 
 from . import __version__
 from .artifacts import check_run_destination, validate_run_id
-from .config import Config, available_configs, load_config
+from .config import Config, available_configs, is_release_recipe, load_config
 from .data import Dataset, load_dataset, validate_dataset
 from .errors import ConfigError, TransitExoplanetMLError
 from .evaluate import evaluate_dataset
@@ -63,8 +63,7 @@ QuietOpt = Annotated[bool, typer.Option("--quiet", help="Suppress progress outpu
 def _training_data(
     data_dir: Path, schema: Path | None, config: Config, manifest: Path | None
 ) -> Dataset:
-    recipe = load_config(name="recipe-v6")
-    if manifest is None and config.data == {**recipe.data, "seed": config.seed}:
+    if manifest is None and is_release_recipe(config):
         raise ConfigError("recipe-v6 requires --holdout-manifest or FANG_HOLDOUT_MANIFEST")
     return load_dataset(
         data_dir, mode="train", schema=load_schema(schema), holdout_manifest=manifest

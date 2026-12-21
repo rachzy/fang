@@ -56,3 +56,31 @@
   `predict` scores every row too. An earlier rule that dropped rows below `mes_threshold_used` from the meta stage
   was removed once those rows turned out to be almost all false positives.
 - `NaN` is allowed and imputed inside folds; infinities, duplicate rows and empty features are rejected at load.
+
+## Gate 3 release preflight
+
+Wait for a READY Shaula snapshot with a pinned revision, verified checksums,
+cohort CSV, label audit and exclusion manifest. Unpack in a clean workspace.
+Use a new, flat directory containing only the audited KIC and TIC candidate
+CSVs. Check for filename collisions before copying and reconcile the staged
+file list and cohorts against the snapshot. Exclude EPW and blind data.
+
+On the authorized training host, set DATA to that absolute directory and
+export the verified manifest for the entire evaluation and training shell.
+
+```bash
+export FANG_HOLDOUT_MANIFEST=/absolute/path/to/shaula/data/targets/holdout_stars.csv
+uv run fang validate --mode train --data-dir "${DATA:?}" \
+  --holdout-manifest "${FANG_HOLDOUT_MANIFEST:?}"
+```
+
+The evaluate and train commands require the manifest for recipe-v6 including
+YAML copies differing only in seed. Supply the same option explicitly or
+keep the variable exported. The check uses Shaula's CSV column `star`
+(e.g. `TIC123`), verifies `mission` when present, and treats case, spaces
+between prefix and digits, leading zeros and inverted variants consistently.
+It includes empty files and unlabelled candidates. Prediction remains unrestricted.
+
+Verify at least 600 confirmed TESS planets and 300 distinct toi:fp TOIs
+excluding false alarms in the audit before evaluation. Validation alone
+does not establish those counts or certify the provenance of the manifest.

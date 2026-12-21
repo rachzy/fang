@@ -13,6 +13,7 @@ import numpy as np
 import pandas as pd
 
 from .errors import DataValidationError, EmptyDatasetError
+from .holdout import canonical_star, read_exclusions
 from .schema import FeatureSchema, load_schema
 
 FILENAME_PATTERN = re.compile(r"^(?P<star_id>.+)_(?P<date>\d{8})$")
@@ -221,12 +222,17 @@ def load_dataset(
     data_dir: str | Path,
     mode: str = "train",
     schema: FeatureSchema | None = None,
+    holdout_manifest: Path | None = None,
 ) -> Dataset:
     """Read, validate, and assemble every candidate CSV under ``data_dir``."""
     if mode not in MODES:
         raise DataValidationError(f"Unknown mode {mode!r}; expected one of {list(MODES)}.")
     schema = schema or load_schema()
 
+    exclusions = (
+        read_exclusions(holdout_manifest)
+        if mode == "train" and holdout_manifest is not None else None
+    )
     files = discover_files(data_dir)
     errors: list[str] = []
 
@@ -239,6 +245,10 @@ def load_dataset(
         except DataValidationError as exc:
             errors.append(str(exc))
             continue
+        if exclusions is not None:
+            star_id = canonical_star(star_id)
+            if star_id in exclusions:
+                raise DataValidationError(f"Holdout overlap in {path.name}")
         key = (star_id, variant)
         if key in seen:
             kind = f"{variant} " if variant else ""
@@ -267,6 +277,11 @@ def load_dataset(
         except Exception as exc:  # pragma: no cover - pandas surfaces many types
             errors.append(f"{path.name}: could not be parsed as CSV ({exc}).")
             continue
+
+        if exclusions is not None and "mission" in raw:
+            for mission in raw["mission"].dropna().unique():
+                if str(mission).strip():
+                    canonical_star(star_id, str(mission))
 
         # Shaula writes a blank or header-only file when a star has no candidates.
         if raw.empty:
@@ -431,6 +446,9 @@ def validate_dataset(
     data_dir: str | Path,
     mode: str = "train",
     schema: FeatureSchema | None = None,
+    holdout_manifest: Path | None = None,
 ) -> dict[str, Any]:
     """Validate ``data_dir`` and return a summary; raises on any violation."""
-    return load_dataset(data_dir, mode=mode, schema=schema).summary()
+    return load_dataset(
+        data_dir, mode=mode, schema=schema, holdout_manifest=holdout_manifest
+    ).summary()

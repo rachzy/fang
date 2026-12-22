@@ -13,8 +13,8 @@ import typer
 
 from . import __version__
 from .artifacts import check_run_destination, validate_run_id
-from .config import available_configs, load_config
-from .data import load_dataset, validate_dataset
+from .config import Config, available_configs, is_release_recipe, load_config
+from .data import Dataset, load_dataset, validate_dataset
 from .errors import ConfigError, TransitExoplanetMLError
 from .evaluate import evaluate_dataset
 from .predict import predict_dataset, prediction_counts
@@ -52,7 +52,22 @@ ConfigNameOpt = Annotated[
 SchemaOpt = Annotated[
     Path | None, typer.Option("--schema", help="Override the packaged feature schema YAML.")
 ]
+HoldoutOpt = Annotated[
+    Path | None,
+    typer.Option("--holdout-manifest", envvar="FANG_HOLDOUT_MANIFEST",
+                 help="Shaula holdout_stars.csv. Required for recipe-v6 and seed variants."),
+]
 QuietOpt = Annotated[bool, typer.Option("--quiet", help="Suppress progress output.")]
+
+
+def _training_data(
+    data_dir: Path, schema: Path | None, config: Config, manifest: Path | None
+) -> Dataset:
+    if manifest is None and is_release_recipe(config):
+        raise ConfigError("recipe-v6 requires --holdout-manifest or FANG_HOLDOUT_MANIFEST")
+    return load_dataset(
+        data_dir, mode="train", schema=load_schema(schema), holdout_manifest=manifest
+    )
 
 
 def _echo(message: str) -> None:
@@ -117,12 +132,15 @@ def validate(
     mode: Annotated[
         str, typer.Option("--mode", help="train requires labels and statuses; predict does not.")
     ] = "train",
+    holdout_manifest: HoldoutOpt = None,
     schema: SchemaOpt = None,
     as_json: Annotated[bool, typer.Option("--json", help="Emit the summary as JSON.")] = False,
 ) -> None:
     """Check a data directory against the versioned data contract."""
     try:
-        summary = validate_dataset(data_dir, mode=mode, schema=load_schema(schema))
+        summary = validate_dataset(
+            data_dir, mode=mode, schema=load_schema(schema), holdout_manifest=holdout_manifest
+        )
     except TransitExoplanetMLError as exc:
         _fail(exc)
         return
@@ -160,13 +178,14 @@ def evaluate(
     ],
     config: ConfigOpt = None,
     config_name: ConfigNameOpt = None,
+    holdout_manifest: HoldoutOpt = None,
     schema: SchemaOpt = None,
     quiet: QuietOpt = False,
 ) -> None:
     """Run nested, star-grouped evaluation and write the full report."""
     try:
         resolved = _load_config(config, config_name)
-        dataset = load_dataset(data_dir, mode="train", schema=load_schema(schema))
+        dataset = _training_data(data_dir, schema, resolved, holdout_manifest)
         result = evaluate_dataset(
             dataset=dataset, config=resolved, progress=_progress(quiet)
         )
@@ -281,6 +300,7 @@ def train(
     ],
     config: ConfigOpt = None,
     config_name: ConfigNameOpt = None,
+    holdout_manifest: HoldoutOpt = None,
     schema: SchemaOpt = None,
     run_id: Annotated[
         str | None,
@@ -312,7 +332,7 @@ def train(
             validate_run_id(run_id)
             check_run_destination(artifact_dir, run_id, overwrite=overwrite)
         resolved = _load_config(config, config_name)
-        dataset = load_dataset(data_dir, mode="train", schema=load_schema(schema))
+        dataset = _training_data(data_dir, schema, resolved, holdout_manifest)
         run = train_model(
             dataset=dataset,
             config=resolved,

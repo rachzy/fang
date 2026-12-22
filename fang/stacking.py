@@ -13,6 +13,7 @@ from typing import Any
 
 import numpy as np
 from sklearn.base import BaseEstimator
+from sklearn.calibration import CalibratedClassifierCV
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.pipeline import Pipeline
@@ -229,6 +230,14 @@ def fit_base(
     preprocessor = build_preprocessor(learner)
     transformed = preprocessor.fit_transform(X)
     estimator = build_estimator(learner, params, config)
+    if isinstance(estimator, CalibratedClassifierCV):
+        # sklearn's integer cv would split candidates from one star across folds.
+        count = resolve_n_splits(y, groups, int(estimator.cv), 2, "calibration")
+        estimator.cv = grouped_splits(
+            y, groups, count, config.seed, bool(config.cv.get("shuffle", True))
+        )
+        if any(np.unique(y[train]).size < 2 for train, _ in estimator.cv):
+            raise DataDiversityError("A calibration training fold lacks both classes.")
     weights = star_balanced_weights(groups)
     estimator.fit(transformed, y, sample_weight=weights)
     return FittedBase(

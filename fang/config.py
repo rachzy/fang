@@ -311,3 +311,9 @@ def _validate(config: Config) -> None:
                 "meta.grid.C values must be positive and finite; "
                 f"got {value!r}."
             )
+
+
+def is_release_recipe(config: Config) -> bool:
+    """Recognize recipe-v6 even when a run supplies a seed-specific YAML copy."""
+    recipe = load_config(name="recipe-v6")
+    return config.data == {**recipe.data, "seed": config.seed}

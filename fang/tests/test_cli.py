@@ -398,3 +398,16 @@ def test_unexpected_training_failure_exits_non_zero_and_leaves_no_run(
     assert result.exit_code != 0
     assert list(tmp_path.iterdir()) == []
     assert list_runs(tmp_path) == []
+
+
+def test_training_rejects_changed_labels_before_fitting(tmp_path, schema):
+    data = schema.to_dict()
+    data["label_mapping"] = {k: 1 - v for k, v in data["label_mapping"].items()}
+    path = tmp_path / "schema.yaml"
+    path.write_text(yaml.safe_dump(data))
+    result = run(
+        "train", "--data-dir", str(tmp_path), "--schema", str(path),
+        "--artifact-dir", str(tmp_path / "models"),
+    )
+    assert result.exit_code != 0
+    assert "Incompatible training schema" in result.output

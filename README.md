@@ -64,8 +64,12 @@ the CSVs is withheld, for a stated reason:
 | non-generalizable epoch | `t0` | an absolute time with no transferable meaning |
 | exact aliases | `duration_days`, `scale_skewness`, `scale_kurtosis`, `scale_outlier_resistance`, `snr_per_transit_mean`, `snr_per_transit_std`, `planet_radius_rjup`, `rho_star_transit` | duplicates (up to a unit conversion) of retained features; `rho_star_transit` is carried by `log_rho_ratio` |
 
-Changing `feature_columns` requires bumping `schema_version`; model bundles
-refuse to load against a schema they were not trained on.
+Use `fang train --schema path/to/schema.yaml` for a compatible metadata revision.
+Training, discovery and prediction allow different versions and excluded columns
+when ordered features, supervision, required fields and mission rules match the
+installed contract. Prediction validates rows against the model's stored schema.
+An explicit prediction schema must still match the model version. Bump
+`schema_version` and update the runtime when changing model inputs.
 
 ## Commands
 

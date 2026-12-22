@@ -20,9 +20,9 @@ import pandas as pd
 import yaml
 
 from .artifacts import _clean
-from .errors import DataValidationError, EmptyDatasetError
+from .errors import ConfigError, DataValidationError, EmptyDatasetError
 from .predict import ADDED_COLUMNS, predict_dataset
-from .schema import load_schema
+from .schema import load_schema, schema_from_mapping
 
 logger = logging.getLogger(__name__)
 
@@ -79,13 +79,6 @@ def _read_mapping(path: Path) -> dict[str, Any] | None:
     return parsed if isinstance(parsed, dict) else None
 
 
-def _as_int(value: Any) -> int:
-    """Coerce to int, rejecting bools that int() would silently accept."""
-    if isinstance(value, bool):
-        raise TypeError("expected a number, got a boolean")
-    return int(value)
-
-
 def _as_finite_float(value: Any) -> float:
     """Coerce to float, rejecting bools, NaN and infinity.
 
@@ -123,7 +116,7 @@ def list_runs(artifact_dir: Path | str = "models") -> list[RunInfo]:
     A run qualifies when it has a bundle, a run id this build recognises, and
     readable sidecars carrying a numeric threshold in ``[0, 1]`` (both ends
     valid), optional per-mission thresholds under the same rule, and a
-    schema version in ``[1, 2**31)`` that equals the installed schema's, so
+    schema version in ``[1, 2**31)`` with a compatible feature contract, so
     a listed run is one ``load_model`` will accept and whose fields fit an
     int32. Everything else is skipped (malformed or
     out-of-range sidecars warn; sidecars that are not written yet, and
@@ -139,7 +132,7 @@ def list_runs(artifact_dir: Path | str = "models") -> list[RunInfo]:
     if not base.is_dir():
         return []
 
-    installed_version = load_schema().schema_version
+    installed = load_schema()
     runs: list[RunInfo] = []
     for directory in sorted(base.iterdir(), reverse=True):
         if not directory.is_dir() or not (directory / BUNDLE_FILENAME).is_file():
@@ -163,10 +156,10 @@ def list_runs(artifact_dir: Path | str = "models") -> list[RunInfo]:
             continue
 
         try:
-            schema_version = _as_int(schema["schema_version"])
+            candidate = schema_from_mapping(schema)
             decision_threshold = _as_finite_float(threshold["threshold"])
             selected_model = threshold["selected_model"]
-        except (KeyError, TypeError, ValueError, OverflowError) as error:
+        except (ConfigError, KeyError, TypeError, ValueError, OverflowError) as error:
             logger.warning("Skipping %s: bad sidecar field (%s).", directory, error)
             continue
 
@@ -186,26 +179,15 @@ def list_runs(artifact_dir: Path | str = "models") -> list[RunInfo]:
             logger.warning("Skipping %s: bad mission_thresholds (%s).", directory, error)
             continue
 
-        if not 1 <= schema_version < 2**31:
-            logger.warning(
-                "Skipping %s: schema_version %s is outside [1, 2**31).", directory, schema_version
-            )
-            continue
-
-        if schema_version != installed_version:
-            logger.warning(
-                "Skipping %s: schema_version %s does not match the installed schema (%s).",
-                directory,
-                schema_version,
-                installed_version,
-            )
+        if not candidate.compatible_with(installed):
+            logger.warning("Skipping %s: incompatible feature schema.", directory)
             continue
 
         runs.append(
             RunInfo(
                 run_id=directory.name,
                 created_at=created_at,
-                schema_version=schema_version,
+                schema_version=candidate.schema_version,
                 selected_model=selected_model,
                 threshold=decision_threshold,
                 path=directory,

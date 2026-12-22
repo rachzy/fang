@@ -229,19 +229,20 @@ class ModelBundle:
 
         current = schema or load_schema()
         stored: FeatureSchema = payload["schema"]
-        if stored.schema_version != current.schema_version:
+        if schema is not None and stored.schema_version != current.schema_version:
             raise SchemaVersionError(
                 f"{source} was trained against feature schema version "
-                f"{stored.schema_version}; the installed schema is version "
-                f"{current.schema_version}. Retrain the model or pin the matching "
-                "package release."
+                f"{stored.schema_version}; the requested schema is version "
+                f"{current.schema_version}. Omit the override to use the bundled schema."
             )
-        if tuple(stored.feature_columns) != tuple(current.feature_columns):
+        if not stored.compatible_with(current):
             raise SchemaVersionError(
-                f"{source} was trained on a different feature set than the installed "
-                f"schema version {current.schema_version}, despite the matching version "
-                "number. Bump schema_version whenever feature_columns changes."
+                f"{source} has an incompatible feature contract. "
+                "Bump schema_version whenever feature_columns changes."
             )
+
+        if tuple(payload["stack"].feature_names) != stored.feature_columns:
+            raise SchemaVersionError(f"{source} features disagree with its bundled schema.")
 
         return cls(
             run_id=payload["run_id"],

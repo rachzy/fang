@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -34,6 +34,14 @@ class FeatureSchema:
     default_mission: str | None = None
     mission_prefixes: dict[str, str] = field(default_factory=dict)
     source: Path | None = field(default=None, compare=False)
+
+    def compatible_with(self, installed: FeatureSchema) -> bool:
+        """Allow metadata revisions only. Keep model inputs and interpretation fixed."""
+        return replace(
+            self,
+            schema_version=installed.schema_version,
+            excluded_columns=installed.excluded_columns,
+        ) == installed
 
     @property
     def known_columns(self) -> tuple[str, ...]:
@@ -127,14 +135,21 @@ def _read_yaml(path: Path | None) -> dict[str, Any]:
 def load_schema(path: str | Path | None = None) -> FeatureSchema:
     """Load the feature schema, defaulting to the packaged versioned copy."""
     resolved = Path(path) if path is not None else None
-    data = _read_yaml(resolved)
+    return schema_from_mapping(_read_yaml(resolved), resolved)
+
+
+def schema_from_mapping(data: dict[str, Any], resolved: Path | None = None) -> FeatureSchema:
+    """Parse a training schema or the corresponding model sidecar."""
+    version = data.get("schema_version")
+    if type(version) is not int or not 1 <= version < 2**31:
+        raise ConfigError("schema_version must be a positive int32.")
 
     missions = data.get("missions") or {}
     if not isinstance(missions, dict):
         raise ConfigError("Schema key 'missions' must be a mapping.")
     try:
         schema = FeatureSchema(
-            schema_version=int(data["schema_version"]),
+            schema_version=version,
             target_column=str(data["target_column"]),
             status_column=str(data["status_column"]),
             label_mapping={str(k): int(v) for k, v in data["label_mapping"].items()},
@@ -162,8 +177,8 @@ def load_schema(path: str | Path | None = None) -> FeatureSchema:
             },
             source=resolved,
         )
-    except KeyError as exc:  # pragma: no cover - defensive
-        raise ConfigError(f"Schema file is missing required key: {exc}") from exc
+    except (KeyError, AttributeError, TypeError, ValueError, OverflowError) as exc:
+        raise ConfigError(f"Invalid schema field: {exc}") from exc
 
     _check_schema_consistency(schema)
     return schema

@@ -65,8 +65,11 @@ def _training_data(
 ) -> Dataset:
     if manifest is None and is_release_recipe(config):
         raise ConfigError("recipe-v6 requires --holdout-manifest or FANG_HOLDOUT_MANIFEST")
+    selected = load_schema(schema)
+    if schema is not None and not selected.compatible_with(load_schema()):
+        raise ConfigError("Incompatible training schema. Only excluded metadata may change.")
     return load_dataset(
-        data_dir, mode="train", schema=load_schema(schema), holdout_manifest=manifest
+        data_dir, mode="train", schema=selected, holdout_manifest=manifest
     )
 
 

@@ -24,7 +24,7 @@ def _write_run(
     directory.mkdir(parents=True)
     (directory / "model.joblib").write_bytes(b"not a real bundle")
     (directory / "feature_schema.yaml").write_text(
-        yaml.safe_dump({"schema_version": schema_version})
+        yaml.safe_dump({**load_schema().to_dict(), "schema_version": schema_version})
     )
     (directory / "threshold.json").write_text(
         json.dumps({"selected_model": selected_model, "threshold": threshold})
@@ -381,12 +381,43 @@ def test_threshold_boundaries_are_listed(tmp_path, threshold):
     assert [r.threshold for r in list_runs(tmp_path)] == [threshold]
 
 
-def test_run_for_a_different_schema_version_is_skipped(tmp_path):
-    """Uses the real installed schema: load_model would refuse any other version."""
+def test_list_rejects_changed_feature_order_even_at_same_version(tmp_path):
     _write_run(tmp_path, GOOD_RUN)
-    _write_run(tmp_path, BAD_RUN, schema_version=INSTALLED_VERSION + 1)
-
+    path = _write_run(tmp_path, BAD_RUN) / "feature_schema.yaml"
+    data = load_schema().to_dict()
+    data["feature_columns"].reverse()
+    path.write_text(yaml.safe_dump(data))
     assert [r.run_id for r in list_runs(tmp_path)] == [GOOD_RUN]
+
+
+def test_metadata_only_revision_lists_and_scores(tmp_path, trained_run, feature_rows):
+    import shutil
+
+    import joblib
+
+    _write_run(tmp_path, GOOD_RUN)
+    directory = shutil.copytree(trained_run, tmp_path / trained_run.name)
+    path = directory / "feature_schema.yaml"
+    data = load_schema().to_dict()
+    data["schema_version"] += 1
+    data["excluded_columns"]["future"] = ["future_metadata"]
+    path.write_text(yaml.safe_dump(data))
+    model = directory / "model.joblib"
+    payload = joblib.load(model)
+    payload["schema"] = load_schema(path)
+    payload["schema_version"] = data["schema_version"]
+    joblib.dump(payload, model)
+
+    assert {r.schema_version for r in list_runs(tmp_path)} == {
+        INSTALLED_VERSION, INSTALLED_VERSION + 1
+    }
+    expected = predict_features(feature_rows, trained_run)
+    actual = predict_features(
+        [dict(row, future_metadata="ignored") for row in feature_rows], directory
+    )
+    assert [r["potential_probability"] for r in actual] == [
+        r["potential_probability"] for r in expected
+    ]
 
 
 def test_installed_schema_is_read_once_per_listing(tmp_path, monkeypatch):

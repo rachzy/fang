@@ -74,7 +74,7 @@ regression as active base learners).
 - **`list_runs()` only returns runs that are safe to serve**: bundle present, run id matching
   `RUN_ID_PATTERN`, sidecars parsing to mappings with a finite numeric threshold, a numeric schema version
   and a non-empty `selected_model`; it also range-checks sidecar values (threshold in [0, 1], int32
-  `schema_version`, optional `mission_thresholds` each in [0, 1]) and requires the run's `schema_version` to equal the installed schema's. Everything else is skipped, with `logger.debug` when sidecars are not
+  `schema_version`, optional `mission_thresholds` each in [0, 1]) and requires a compatible schema (only version and excluded metadata may differ). Everything else is skipped, with `logger.debug` when sidecars are not
   written yet and `logger.warning` when they are malformed. It must never load `model.joblib`: it sits on a
   request path. This took three rounds of hardening; do not loosen it without reading why
   (`git log -- fang/service.py`).

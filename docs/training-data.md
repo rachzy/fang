@@ -71,9 +71,15 @@ export the verified manifest for the entire evaluation and training shell.
 
 ```bash
 export FANG_HOLDOUT_MANIFEST=/absolute/path/to/shaula/data/targets/holdout_stars.csv
+export FANG_CROSS_IDS=/absolute/path/to/shaula/data/stars/cross_ids.csv
 uv run fang validate --mode train --data-dir "${DATA:?}" \
-  --holdout-manifest "${FANG_HOLDOUT_MANIFEST:?}"
+  --holdout-manifest "${FANG_HOLDOUT_MANIFEST:?}" --cross-ids "${FANG_CROSS_IDS:?}"
 ```
+
+`--cross-ids` (Shaula PR 52, 2026-12-23) matches holdout stars by physical star: a KIC file of a star held out
+under its TIC ID is refused unless `holdout_seen_overlaps.csv`, next to the manifest, approves the pair (15 pairs,
+kept in training and excluded from grading). It also groups folds and star weights by physical star; on Shaula
+`635712c5` the 2,576 star IDs form 2,554 physical stars. Leave it out only to reproduce an earlier run.
 
 The evaluate and train commands require the manifest for recipe-v6 including
 YAML copies differing only in seed. Supply the same option explicitly or

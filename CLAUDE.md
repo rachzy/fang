@@ -53,7 +53,11 @@ regression as active base learners).
   In recent nested evaluations the stack scores at or just below LightGBM on AP but flags more planets at its
   threshold; `recipe-v6` pins it (`selection.strategy: stack`, 2026-12-15, four seeds in its header).
 - **Evaluation** (`evaluate.py`): nested `StratifiedGroupKFold` grouped by `star_id` (5 outer, 3 inner; never
-  below 3/2, else `DataDiversityError`). Never split candidates of one star across folds: they share a light curve.
+  below 3/2, else `DataDiversityError`). Never split candidates of one star across folds: they share a light curve. With `--cross-ids`
+  (`FANG_CROSS_IDS`, Shaula's `data/stars/cross_ids.csv`, 2026-12-23) folds and star weights group by physical
+  star, so a star's KIC and TIC files stay together, and another ID of a holdout star is refused unless
+  `holdout_seen_overlaps.csv` next to the manifest approves the pair. Without it, grouping is by `star_id` (recipe
+  reproductions).
   Reports star-bootstrap CIs, permutation importance on held-out stars, calibration and per-star tables.
 
 ## Libraries

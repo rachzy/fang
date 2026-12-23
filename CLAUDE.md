@@ -89,6 +89,8 @@ regression as active base learners).
   (groups `blend`, `eb_phase_curve`): as features they left TESS AP flat and cut recall at the threshold.
   v7 (2026-12-18) accepts and withholds Shaula's epoch check (`epoch_residual_hours`, `epoch_check`, supervision):
   CONFIRMED rows that match a planet's period but not its transit times are now UNKNOWN (Shaula PR 46).
+  v8 (2026-12-22) accepts and withholds `archive_planet_check` (supervision), the Exoplanet Archive check that
+  Shaula's blind sets carry for unmatched detections on planet hosts (Shaula PR 51); features are unchanged.
   `predict_dataset` hard-fails on a mismatch between the data and the model.
 - **Pre-rename models.** Bundles trained when the import name was `src` cannot be unpickled and must be
   retrained; `ModelBundle.load` reports this as `SchemaVersionError`.

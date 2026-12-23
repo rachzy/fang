@@ -35,15 +35,15 @@ Gates 1 to 4 decide whether Fang is ready to mine TESS. Gate 5 decides whether i
 
 ## Where Fang stands today
 
-Two gates pass and three are open. Gate 1 (precision) holds and gate 4 (blind test) passed at 0.958. Gate 2 stands at 0.635 against 0.65. Gate 3 is about 154 planets and 31 FP TOIs short, and a targeted Shaula pull is running to close it. Gate 5 has a frozen test set and a Shaula ground mode on branches, but no Fang ground model yet. Numbers for gates 1 to 3 are recipe-v6 on Shaula main `e64a296` (after the epoch check), schema v7, nested evaluations with seeds 42, 1, 2 and 3 run on 2026-12-18.
+Gates 1 to 3 pass and gate 4 has a first fresh tranche; gate 5 is open. On Shaula PR 49 data (904 TESS planets, 2026-12-22), recipe-v6 over seeds 42, 1, 2 and 3 holds TESS precision 0.9517 to 0.9559 and mean R@P 0.95 of 0.715 ([diverse600 evaluation](#update-2026-12-22-shaula-pr-49-and-release-candidate)). The release candidate trained on that data scored 14 of 14 on never-seen blind stars with no false flags, but on 14 flags, not the 50 the gate asks for; Henrique accepted it on 2026-12-22. Gate 5 has a frozen test set and Shaula's ground mode on main, but no Fang ground model: the release candidate recovers 0 of 35 ground planets. Earlier numbers below are from 2026-12-18 unless dated.
 
 | Gate | Today | Gap and next step |
 | --- | --- | --- |
 | 1. Precision holds | Passing. TESS precision 0.953 to 0.965 in all four seeds after the epoch check (0.959 to 0.962 when it first passed on 2026-12-15) | None, but the margin is only 1 to 3 false flags per seed |
 | 2. Recall grows | Open. Mean R@P 0.95 is 0.635 (0.601 to 0.668). TESS AP 0.907, recall at threshold 0.577 | +0.015. Next: Shaula relabels 11 archive-confirmed planets, then retrain on the gate 3 data |
 | 3. Enough data | Open, pull running. 446 TESS planets on 394 stars, 269 FP TOIs, 26 FA TOIs | About +154 planets and +31 FP TOIs, from the targeted pull |
-| 4. Blind TOI test | Passed 2026-12-16. Precision 0.958 on 142 flags (0.944 by the pre-registered TOI labels), recall 0.67 | None. The set is used; a re-test needs a fresh sample |
-| 5. Exoplanet Watch | Open. Test set frozen (121 targets, 822 nights, 427 noise nights). Shaula ground mode built on branches | Ground-like training rows after the gate 3 pull, a Fang ground model with a nested go/no-go, then one scoring |
+| 4. Blind TOI test | Passed 2026-12-16 for the older model (0.958 on 142 flags). Release candidate on fresh tranche 1 (2026-12-22): 14 of 14 never-seen flags correct, recall 0.824 | Accepted by Henrique on 14 flags; more tranches from the ranked pool would reach the 50-flag rule |
+| 5. Exoplanet Watch | Open. Test set frozen (121 targets, 822 nights, 427 noise nights), up to 2 hosts excluded as seen (2026-12-23). Shaula ground mode on main. Smoke test: release candidate recovers 0 of 35 | Ground-like training rows, a Fang ground model with a nested go/no-go, then one scoring |
 
 False-alarm TOIs (TFOPWG "FA", instrumental signals) count as negatives in training but not toward the 300 false-positive TOIs, which are astrophysical impostors such as eclipsing binaries.
 
@@ -134,7 +134,7 @@ The 121 recovery targets are the never-seen and blind-set rows. A night qualifie
 
 **What is built.** Shaula branch `claude/epw-ground-mode` (pushed, from main `e64a296`) holds four commits: `2561f83` measures a candidate at a fixed period, t0 and duration; `57d0be9` adds `shaula/ground.py` with per-night baselines (zero point, slope, airmass), the `shaula-extract-epw` CLI, `python -m shaula.scripts.fetch_epw` and one-event-per-night detection statistics; `e925f33` is the night rule above; `d8fbd43` adds the 154 never-seen EPW hosts to `data/targets/holdout_stars.csv` as set `epw-gate5-20261218`. It ran on all 4,290 real ground nights with no errors and wrote 698 rows.
 
-**The review.** Shaula’s own agent reviewed the branch as [Shaula PR 47](https://github.com/rachzy/shaula/pull/47), aimed at main; Henrique closed it unmerged on 2026-12-18, because gate 5 work stays off main. The reviewer kept the four commits and added `0dd6676` on branch `claude/project-thread-itb331`:
+**The review.** Shaula’s own agent reviewed the branch as [Shaula PR 47](https://github.com/rachzy/shaula/pull/47), aimed at main; Henrique first closed it, then reopened and merged it on 2026-12-18 (21:23 UTC), so ground mode and the 154-host holdout are on Shaula main. The reviewer kept the four commits and added `0dd6676` on branch `claude/project-thread-itb331`:
 
 - **Depth was badly underestimated on short nights.** With 29.4-minute bins, the out-of-transit baseline included the transit. A synthetic 2.4 h transit read 93% of its depth on 3.8 h nights, 53% on 3.6 h and 7% on 3.4 h. HAT-P-37 b read 11.6 ppt against a catalogue 18.7 ppt, and 19.1 ppt after the fix. Ground rows now take depth, depth stability and odd/even ratio from each night at its own cadence.
 - **Autocorrelation lags beyond half a night are now empty,** since on stitched nights they paired points from different nights.
@@ -180,7 +180,7 @@ The biggest risks are that gate 2 is decided by noise, that labels keep shifting
 
 ### Gate 5
 
-- **The 154 EPW test hosts are not held out on Shaula main.** The held-out commit sits only on branches, and PR 47, which would have brought it, was closed. If the gate 3 pull packs any of them, gate 5 loses its never-seen targets. The pull favours small planets, so the risk is low but real. Either land the held-out list on main before packing, or have the gate 3 run skip the stars in the frozen `targets.csv` and check its output.
+- **Resolved: the 154 EPW test hosts are held out on Shaula main** since PR 47 merged on 2026-12-18. Shaula PR 52 (2026-12-23) found two of them are Kepler training stars under KIC IDs (TIC158324245 = KIC9941662, TIC271354351 = KIC9595827); Henrique chose to keep them in training and exclude them from grading.
 - **There are no impostors to test precision on.** Every EPW target is a planet, so gate 5 measures recovery only. The noise-night check is a weak proxy: those nights still hold the planet’s faint dip, and 4% reach MES 7.1, so a flag there is not clearly false.
 - **The test mostly measures Shaula.** Nights are picked to be detectable, and Shaula already reaches MES 7.1 on 87 to 93% of targets. A model that flags anything with a clear dip would pass, so gate 5 says little about Fang’s judgement.
 - **Ground-like training rows are simulated.** Cutting TESS curves to 4 hours and adding sampled noise misses real ground effects: airmass trends, meridian flips, clouds, filter changes and per-night zero points. The go/no-go evaluation runs on the simulation, so a pass there may not carry over to real nights.
@@ -189,7 +189,7 @@ The biggest risks are that gate 2 is decided by noise, that labels keep shifting
 
 ### Process
 
-- **Two Shaula branches carry gate 5 code.** `claude/epw-ground-mode` lacks the depth fix that `claude/project-thread-itb331` adds. Pick one before step (1) of gate 5 starts.
+- **Resolved: one Shaula branch carries gate 5 code.** PR 47 merged `claude/project-thread-itb331`, with the depth fix, into main.
 - **Several results live only in project files or unpushed branches.** Seed bagging is on an unpushed Fang branch with a patch in `fang-patches/seed-bagging/`. Reports live in `/mnt/project-files/`, not in either repository.
 
 ## Working rules
@@ -209,5 +209,25 @@ These are Henrique’s standing rules for anyone working on the gates.
 - [NASA Exoplanet Archive TOI table](https://exoplanetarchive.ipac.caltech.edu/) (TAP query of `toi`, fetched 2026-12-15; `pscomppars` and `keplernames` queried 2026-12-18)
 - [Exoplanet Watch](https://epw.ipac.caltech.edu/) and its [catalogue JSON](https://epw.ipac.caltech.edu/results/datasets/exoplanet_watch_results.json), fetched 2026-12-18
 - [Gate 5 groundwork: Exoplanet Watch](https://claude.ai/artifact/9c9aAA2KShgF56RK4eNwMN)
-- [Fang PR 10](https://github.com/rachzy/fang/pull/10) (schema v7), [Shaula PR 45](https://github.com/rachzy/shaula/pull/45) (held-out guard), [Shaula PR 46](https://github.com/rachzy/shaula/pull/46) (epoch check), [Shaula PR 47](https://github.com/rachzy/shaula/pull/47) (ground mode review, closed)
+- [Fang PR 10](https://github.com/rachzy/fang/pull/10) (schema v7), [Shaula PR 45](https://github.com/rachzy/shaula/pull/45) (held-out guard), [Shaula PR 46](https://github.com/rachzy/shaula/pull/46) (epoch check), [Shaula PR 47](https://github.com/rachzy/shaula/pull/47) (ground mode review, merged 2026-12-18), [Shaula PR 49](https://github.com/rachzy/shaula/pull/49) (tess-diverse600), [Shaula PR 50](https://github.com/rachzy/shaula/pull/50) and [PR 51](https://github.com/rachzy/shaula/pull/51) (blind tranche 2026-12-22), [Shaula PR 52](https://github.com/rachzy/shaula/pull/52) (physical-star guard)
 - Project files: `fang-reports/` (gate results), `blind-test/tess-blind-20261215/` (gate 4 set), `epw-gate5/` (gate 5 set, scripts, patches), `shaula-prompts/` (briefs)
+
+## Update 2026-12-22: Shaula PR 49 and release candidate
+
+**Four-seed evaluation.** Fang `039ceb3` (code identical to the Gate 3 run), recipe-v6, seeds 42, 1, 2 and 3, on the Gate 3 inputs plus Shaula PR 49 (600 new TESS stars, +282 planet rows, +213 FP TOIs). TESS precision 0.9545, 0.9559, 0.9550, 0.9517 (Gate 1 passes; it failed at 0.9477 on the Gate 3 data alone), mean R@P 0.95 0.715, AP 0.926, recall at threshold 0.658. The extra false-positive TOIs raised and steadied the TESS thresholds (0.875 to 0.893 per seed against 0.817 to 0.851), which bought precision with about 3 points of recall. Kepler's worst seed is 0.9536.
+
+**Release candidate.** Run `20261223T012708Z-a4e58491`: recipe-v6, seed 42, schema v8, Shaula main `d40992e2`; ships the stack with TESS threshold 0.903 and Kepler 0.468.
+
+**Gate 4, fresh tranche 1.** 50 stars (22 hosts, 28 FP/FA-only) drawn with seed 20261222 from a saved ranked pool (Shaula PRs 50, 51), sealed before the model existed and scored once:
+
+| Stars | Planets | Flagged | False flags | Precision | Recall |
+| --- | --- | --- | --- | --- | --- |
+| All 50, as graded | 20 | 16 | 0 | 1.000 | 0.800 |
+| 47 never seen (see below) | 17 | 14 | 0 | 1.000 | 0.824 |
+
+14 flags are short of the gate's 50, so precision is only bounded below at about 0.81 (one-sided 95%). Henrique accepted the candidate on this tranche (2026-12-22); more tranches can continue the ranked pool at host rank 23 and FP rank 29.
+
+**Cross-ID overlaps (Shaula PR 52, 2026-12-23).** The holdout guard matched IDs, not stars. 15 holdout stars are Kepler training stars under KIC IDs: 10 in tess-blind-20261215, 3 in this tranche, 2 in the gate 5 set. Henrique kept them in training and excluded them from grading. 22 training stars have rows under both a KIC and a TIC ID; in the four-seed evaluation 16 to 21 of them were split across folds, but dropping them moves TESS precision by about +0.001 and R@P 0.95 by +0.01 to +0.016, so the metrics were not inflated.
+
+**Gate 5 smoke test (2026-12-23).** Not the gate: the release candidate on the 35 Exoplanet Watch planets whose hosts are training stars (148 qualifying nights) and 113 noise nights, through Shaula's ground mode. It recovers 0 of 35; every score is 0.015 to 0.023. On the same planets' own training rows it scores 0.98, falling to 0.03 when the columns empty on ground rows (14 of 42 features always) are blanked. A ground model needs training rows with that pattern.
+

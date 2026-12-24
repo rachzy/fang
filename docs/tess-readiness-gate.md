@@ -227,6 +227,16 @@ These are Henrique’s standing rules for anyone working on the gates.
 
 14 flags are short of the gate's 50, so precision is only bounded below at about 0.81 (one-sided 95%). Henrique accepted the candidate on this tranche (2026-12-22); more tranches can continue the ranked pool at host rank 23 and FP rank 29.
 
+**Gate 4, tranche 2: rules (fixed 2026-12-24, before extraction; Henrique).** 150 more stars from the same ranked pool: every
+remaining confirmed host that is not in training under any ID (about 64, from rank 23) and the next FP/FA-only stars from rank
+29. Fang's own check found 13 of the 77 remaining hosts in training under a Kepler ID; they are skipped before extraction.
+
+- **Model:** release candidate `20261223T012708Z-a4e58491`, frozen, at its TESS threshold 0.902840, with schema v8.
+- **Scored once,** with tranche 1's `grade_blind.py` and archive check.
+- **Pass:** precision of at least 0.95 on at least 50 flags, pooling the 14 valid flags of tranche 1. Tranche 2 is also
+  reported alone, with recall and star-bootstrap intervals. Fewer than 50 flags is no verdict.
+- This uses up the pool's confirmed hosts: a later model needs a new pool.
+
 **Cross-ID overlaps (Shaula PR 52, 2026-12-23).** The holdout guard matched IDs, not stars. 15 holdout stars are Kepler training stars under KIC IDs: 10 in tess-blind-20261215, 3 in this tranche, 2 in the gate 5 set. Henrique kept them in training and excluded them from grading. 22 training stars have rows under both a KIC and a TIC ID; in the four-seed evaluation 16 to 21 of them were split across folds, but dropping them moves TESS precision by about +0.001 and R@P 0.95 by +0.01 to +0.016, so the metrics were not inflated.
 
 **Gate 5 smoke test (2026-12-23).** Not the gate: the release candidate on the 35 Exoplanet Watch planets whose hosts are training stars (148 qualifying nights) and 113 noise nights, through Shaula's ground mode. It recovers 0 of 35; every score is 0.015 to 0.023. On the same planets' own training rows it scores 0.98, falling to 0.03 when the columns empty on ground rows (14 of 42 features always) are blanked. A ground model needs training rows with that pattern.

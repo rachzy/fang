@@ -237,6 +237,19 @@ remaining confirmed host that is not in training under any ID (about 64, from ra
   reported alone, with recall and star-bootstrap intervals. Fewer than 50 flags is no verdict.
 - This uses up the pool's confirmed hosts: a later model needs a new pool.
 
+**Tranche 2, rules changed on 2026-12-25 (Henrique), before any star was picked or extracted.** Fang was retrained after
+Shaula corrected TESS periods below 0.5 d (PR 54), so the test now judges that model. Where they differ, these replace the
+rules above; everything else stands.
+
+- **Model:** `20261225T091323Z-fb39d784`, frozen, at its TESS threshold 0.909497, schema v8. `model.joblib` sha256 starts
+  `b8de5603344b3651`.
+- **Extraction:** Shaula commit `bd91340a`, which has the corrected search, so the stars are measured as the training data
+  was. All other settings are tranche 1's.
+- **Pass:** precision of at least 0.95 on at least 50 flags from tranche 2 **alone**. Tranche 1's 14 flags came from the
+  older model and no longer count. Fewer than 50 flags is no verdict. About 50 are expected, so that can happen.
+- **Unseen** is checked against the training stars of this exact model, under every known ID, before scoring. Any pool star
+  used to develop or check the period fix is skipped too.
+
 **Cross-ID overlaps (Shaula PR 52, 2026-12-23).** The holdout guard matched IDs, not stars. 15 holdout stars are Kepler training stars under KIC IDs: 10 in tess-blind-20261215, 3 in this tranche, 2 in the gate 5 set. Henrique kept them in training and excluded them from grading. 22 training stars have rows under both a KIC and a TIC ID; in the four-seed evaluation 16 to 21 of them were split across folds, but dropping them moves TESS precision by about +0.001 and R@P 0.95 by +0.01 to +0.016, so the metrics were not inflated.
 
 **Gate 5 smoke test (2026-12-23).** Not the gate: the release candidate on the 35 Exoplanet Watch planets whose hosts are training stars (148 qualifying nights) and 113 noise nights, through Shaula's ground mode. It recovers 0 of 35; every score is 0.015 to 0.023. On the same planets' own training rows it scores 0.98, falling to 0.03 when the columns empty on ground rows (14 of 42 features always) are blanked. A ground model needs training rows with that pattern.

@@ -249,6 +249,10 @@ rules above; everything else stands.
   older model and no longer count. Fewer than 50 flags is no verdict. About 50 are expected, so that can happen.
 - **Unseen** is checked against the training stars of this exact model, under every known ID, before scoring. Any pool star
   used to develop or check the period fix is skipped too.
+- **Blended neighbours** (added 2026-12-25 with Henrique, after the star list was fixed and before any result was seen): a
+  tranche star within 21 arcsec, one TESS pixel, of a training star is not graded, since the two light curves mix. This
+  leaves out one star, TIC31858844, 5.3 arcsec from the training star TIC31858843 (TOI-1069.01). It stays in the sealed
+  set and is reported separately. The test grades 149 stars.
 
 **Cross-ID overlaps (Shaula PR 52, 2026-12-23).** The holdout guard matched IDs, not stars. 15 holdout stars are Kepler training stars under KIC IDs: 10 in tess-blind-20261215, 3 in this tranche, 2 in the gate 5 set. Henrique kept them in training and excluded them from grading. 22 training stars have rows under both a KIC and a TIC ID; in the four-seed evaluation 16 to 21 of them were split across folds, but dropping them moves TESS precision by about +0.001 and R@P 0.95 by +0.01 to +0.016, so the metrics were not inflated.
 

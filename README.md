@@ -155,7 +155,14 @@ The CSV keeps every original candidate column and appends:
 `source_file`, `star_id`, `row_index`, `prob_lightgbm`, `prob_catboost`, `prob_extra_trees`,
 `prob_svm_rbf`, `prob_logistic_regression`, `prob_stack`,
 `potential_probability`, `decision_threshold`, `prediction` (`POTENTIAL` /
-`UNLIKELY`), `model_name`, `model_run_id`.
+`UNLIKELY`), `host_check`, `model_name`, `model_run_id`.
+
+`host_check` is filled for `POTENTIAL` rows only and never changes the prediction:
+
+- `WHICH_STAR`: the same signal is also a TOI on another star of the same TESS pixel, so TESS alone cannot say which star
+  dims.
+- `CLEAR`: checked, and no such TOI is known. It does not confirm the star.
+- `UNCHECKED`: the file has no twin-check columns, or they are blank (all Kepler rows).
 
 Every candidate is scored, so the output is auditable; `model_name` says which
 one produced `potential_probability` and the decision.

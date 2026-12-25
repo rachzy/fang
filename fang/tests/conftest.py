@@ -100,6 +100,13 @@ def build_synthetic_frame(
     frame["epoch_check"] = "pass"
     # Archive check of unmatched host detections (blind sets): withheld since schema v8.
     frame["archive_planet_check"] = "not_applicable"
+    # Twin check against other stars' TOIs: withheld since schema v10. Checked, none found.
+    frame["n_twin_tois"] = 0
+    for column in ("twin_toi", "twin_tic", "twin_sep_arcsec", "twin_period_ratio",
+                   "twin_epoch_gap_hours", "twin_toi_created"):
+        frame[column] = None
+    frame["twin_table_date"] = "2026-12-22"
+    frame["twin_as_of"] = "2026-12-22"
     # EB phase-curve columns: withheld in schema v6.
     for column in ("ellipsoidal", "beaming", "reflection"):
         frame[f"{column}_amp_ppm"] = rng.normal(0.0, 50.0, size=n)

@@ -9,9 +9,17 @@ import pandas as pd
 
 from .data import Dataset, load_dataset
 from .errors import SchemaVersionError
-from .schema import FeatureSchema
+from .schema import FeatureSchema, load_schema
 from .stacking import STACK
 from .training import POTENTIAL, UNLIKELY, ModelBundle, load_model
+
+# `host_check` values. A flag is WHICH_STAR when a TOI on another star of the same TESS pixel has
+# the same signal: the light curve cannot say which of the two dims. It stays a flag.
+WHICH_STAR = "WHICH_STAR"
+CLEAR = "CLEAR"
+UNCHECKED = "UNCHECKED"
+# Closer than this, two TIC IDs are one star (Shaula's SELF_MATCH_ARCSEC)
+SAME_STAR_ARCSEC = 0.5
 
 ADDED_COLUMNS = (
     "source_file",
@@ -21,9 +29,31 @@ ADDED_COLUMNS = (
     "potential_probability",
     "decision_threshold",
     "prediction",
+    "host_check",
     "model_name",
     "model_run_id",
 )
+
+
+def host_check(frame: pd.DataFrame) -> np.ndarray:
+    """Whether each flag's signal is also listed on another star; None for other rows.
+
+    Reads Shaula's twin columns and never changes a score or a flag. UNCHECKED when they are
+    missing or blank. They describe only the nearest twin, so with several the flag is marked
+    even when that one is the same star under a second TIC ID.
+    """
+    blank = pd.Series(np.nan, index=frame.index)
+    twins = frame.get("n_twin_tois", blank).astype(float)
+    same_star = frame.get("twin_sep_arcsec", blank).astype(float) < SAME_STAR_ARCSEC
+    return np.select(
+        [
+            frame["prediction"] != POTENTIAL,
+            twins.isna(),
+            (twins > 1) | ((twins == 1) & ~same_star),
+        ],
+        [None, UNCHECKED, WHICH_STAR],
+        default=CLEAR,
+    )
 
 
 def predict_dataset(
@@ -45,7 +75,8 @@ def predict_dataset(
     if dataset is None:
         if data_dir is None:
             raise ValueError("Provide either data_dir or dataset.")
-        dataset = load_dataset(data_dir, mode="predict", schema=schema or bundle.schema)
+        accepted = schema or bundle.schema.also_accepting(load_schema())
+        dataset = load_dataset(data_dir, mode="predict", schema=accepted)
 
     if dataset.schema.schema_version != bundle.schema.schema_version:
         raise SchemaVersionError(
@@ -77,6 +108,7 @@ def predict_dataset(
     )
     frame["decision_threshold"] = thresholds
     frame["prediction"] = np.where(probabilities >= thresholds, POTENTIAL, UNLIKELY)
+    frame["host_check"] = host_check(frame)
     frame["model_name"] = bundle.selected_model
     frame["model_run_id"] = bundle.run_id
 
@@ -92,9 +124,12 @@ def predict_dataset(
 
 def prediction_counts(frame: pd.DataFrame) -> dict[str, int]:
     counts = frame["prediction"].value_counts().to_dict()
+    marks = frame["host_check"].value_counts().to_dict()
     return {
         "n_rows": len(frame),
         "n_stars": int(frame["star_id"].nunique()),
         POTENTIAL: int(counts.get(POTENTIAL, 0)),
         UNLIKELY: int(counts.get(UNLIKELY, 0)),
+        WHICH_STAR: int(marks.get(WHICH_STAR, 0)),
+        UNCHECKED: int(marks.get(UNCHECKED, 0)),
     }

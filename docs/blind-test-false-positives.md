@@ -4,9 +4,9 @@ On 2026-12-25 Fang's release candidate (`20261225T091323Z-fb39d784`) scored 149 
 signals planets: 47 are confirmed planets and 2 are listed as false positives, TOI-3146.01 and TOI-3524.01. This note
 explains those two.
 
-**In short:** both dips look like a hot Jupiter's in almost everything Fang measures. For TOI-3146.01 the dip is real but
-belongs to the star next door, which TESS cannot separate. For TOI-3524.01 no reason has been published. A similar mix-up
-is likely but not proven.
+**In short:** both dips look like a hot Jupiter's in almost everything Fang measures. Each is also listed as a second TOI on
+a star less than 4 arcsec away, which TESS cannot separate. ExoFOP gives that as the reason for rejecting TOI-3146.01. For
+TOI-3524.01 it gives no reason, but the signal is the same as TOI-3522.01's (found after this note was first written).
 
 These are blind-test stars. Nothing here may be used to tune Fang or choose a model.
 
@@ -34,9 +34,13 @@ TOI 3145.01 (TIC 360816296)"; NPC means nearby planet candidate. That star is 3.
 One TESS pixel covers about 21 arcsec, so both stars fall in the same pixel. TOI-3145.01 is still an open planet candidate:
 the dip may yet prove to be a planet, but not one of the star Fang was asked about.
 
-**TOI-3524.01: no public reason.** ExoFOP lists it as a false positive with no explanation and no follow-up files. The
-setting suggests a blend. The star lies 1.6 degrees from the plane of the Milky Way, Shaula counts 86 catalogued
-neighbours, and only 17% of the measured light is its own. This is an inference, not a finding.
+**TOI-3524.01: also a twin, but no stated reason.** ExoFOP lists it as a false positive with no explanation and no follow-up
+files. The same signal is listed as TOI-3522.01 on TIC 106224627, 3.7 arcsec away and brighter (TESS magnitude 12.91
+against 13.50). With that entry's more precise period, 3.3412415 days, the two published transit times line up within a
+minute after 326 orbits. So it is one signal listed on two stars. Which star dims is not settled: TOI-3522.01 is still an
+open planet candidate. That this is why TOI-3524.01 was rejected is our inference. The field is crowded: the star lies 1.6
+degrees from the plane of the Milky Way, Shaula counts 86 catalogued neighbours, and only 17% of the measured light is its
+own.
 
 ## Why Fang was fooled
 
@@ -76,14 +80,45 @@ So this is a known hard group, not a new failure. Two cases are too few to estim
 
 ## What could help
 
-1. **Check for close neighbours after Fang flags a signal.** For each flag, look for another star within one TESS pixel that
-   could cause the dip, and for another TOI with the same period. That would have caught TOI-3146.01 without changing the
-   model, and should mark such a flag "which star?" rather than reject it.
-2. **Test a narrower neighbour clue, on training data only.** Among TESS training signals with neighbour data, a star within
-   5 arcsec that needs an eclipse shallower than 5% appears for 27 of 340 catalogued false positives and 8 of 571
-   confirmed planets. These limits were picked after seeing the two cases, so this is an idea to test, not evidence. Any gain
-   needs a new blind set.
+1. **Check each flag for a twin.** Look for another TOI on a different star within one TESS pixel (21 arcsec) whose period is
+   the same, half or double (within 0.2%). Mark such a flag "which star?" rather than reject it: some are real planets. The
+   model does not change. The numbers are in the next section.
+2. **Fill in the missing neighbour data, then test neighbour clues again, on training data only.** The whole
+   `tess-diverse600` batch (37% of the TESS training rows) has none. A star within 5 arcsec that needs an eclipse shallower
+   than 5% appears for 27 of 340 catalogued false positives and 8 of 571 confirmed planets, but Fang already rejects all 27.
+   Among its held-out flags with neighbour data, this rule removes 3 planets and no false flags.
 3. **Use sharper images.** A telescope that separates the two stars shows directly which one dims.
+
+## A stricter cutoff or a twin check?
+
+Replayed on saved scores on 2026-12-25; nothing was trained. The training columns are TESS signals scored by models that had
+not seen their stars.
+
+| | Training: planets / false flags | Precision | Recall | Blind test: planets / false flags |
+| --- | --- | --- | --- | --- |
+| Today (`min_precision` 0.96, cutoff 0.909) | 571 / 21 | 0.964 | 0.631 | 47 / 2 |
+| `min_precision` 0.97 (cutoff 0.929) | 515 / 18 | 0.966 | 0.569 | 47 / 2 |
+| Today, flags with a twin held back | 567 / 18 | 0.969 | 0.627 | 47 / 0 |
+
+- **A stricter cutoff does not reach these two.** Only a cutoff above 0.9665 drops both, and it drops 9 of the 47 planets
+  too. `min_precision` stays at 0.96.
+- **The blind column is not evidence for the twin check,** because the idea came from these two cases. On the training
+  stars the precision gain is small and uncertain (+0.005, 95% interval -0.000 to +0.011).
+- **Do not use the twin's own status** (candidate, planet or false positive). It would give away the answer.
+- **It finds only twins that already have a TOI.** For a new star with none, Shaula would have to search the neighbour's
+  light curve. Some TOI entries were also added later, so the gain must be replayed with the catalogue as it stood then.
+
+## Running this blind set again
+
+Henrique approved one more use of this set on 2026-12-25: a regression check of the twin check.
+
+- **Same frozen model and cutoff.** Every score must be identical to the saved ones. Of the 49 flags, the 47 planets must
+  stay unmarked and only TOI-3146.01 and TOI-3524.01 may be marked "which star?". Only flags get the mark: five false
+  positives that Fang already rejects also have a twin, and stay rejected.
+- **It shows that nothing else broke,** not that precision improved. It does not count for Gate 4 and must not be used to
+  adjust the rule.
+- **After a retrain, scores will move,** so "only two rows change" no longer applies. A retrained model is judged on
+  training data and then on a new blind set.
 
 ## How this was checked
 
@@ -91,6 +126,8 @@ So this is a known hard group, not a new failure. Two cases are too few to estim
 - Comparisons: held-out scores from the model's own nested evaluation, never scores on rows it was trained on.
 - Contributions: LightGBM's per-prediction contributions, plus changing one input at a time. They describe the model, not
   the physical cause.
+- Twins: the TOI table saved on 2026-12-22, applied to all 592 held-out TESS flags whatever their label.
 - Public record: ExoFOP pages of [TIC 360816293](https://exofop.ipac.caltech.edu/tess/target.php?id=360816293),
-  [TIC 360816296](https://exofop.ipac.caltech.edu/tess/target.php?id=360816296) and
-  [TIC 106224626](https://exofop.ipac.caltech.edu/tess/target.php?id=106224626). Statuses can change.
+  [TIC 360816296](https://exofop.ipac.caltech.edu/tess/target.php?id=360816296),
+  [TIC 106224626](https://exofop.ipac.caltech.edu/tess/target.php?id=106224626) and
+  [TIC 106224627](https://exofop.ipac.caltech.edu/tess/target.php?id=106224627). Statuses can change.

@@ -57,11 +57,21 @@ HoldoutOpt = Annotated[
     typer.Option("--holdout-manifest", envvar="FANG_HOLDOUT_MANIFEST",
                  help="Shaula holdout_stars.csv. Required for recipe-v6 and seed variants."),
 ]
+CrossIdsOpt = Annotated[
+    Path | None,
+    typer.Option("--cross-ids", envvar="FANG_CROSS_IDS",
+                 help="Shaula data/stars/cross_ids.csv: group folds by physical star and refuse "
+                      "other IDs of holdout stars (except holdout_seen_overlaps.csv pairs)."),
+]
 QuietOpt = Annotated[bool, typer.Option("--quiet", help="Suppress progress output.")]
 
 
 def _training_data(
-    data_dir: Path, schema: Path | None, config: Config, manifest: Path | None
+    data_dir: Path,
+    schema: Path | None,
+    config: Config,
+    manifest: Path | None,
+    cross_ids: Path | None = None,
 ) -> Dataset:
     if manifest is None and is_release_recipe(config):
         raise ConfigError("recipe-v6 requires --holdout-manifest or FANG_HOLDOUT_MANIFEST")
@@ -69,7 +79,11 @@ def _training_data(
     if schema is not None and not selected.compatible_with(load_schema()):
         raise ConfigError("Incompatible training schema. Only excluded metadata may change.")
     return load_dataset(
-        data_dir, mode="train", schema=selected, holdout_manifest=manifest
+        data_dir,
+        mode="train",
+        schema=selected,
+        holdout_manifest=manifest,
+        cross_ids=cross_ids,
     )
 
 
@@ -136,13 +150,15 @@ def validate(
         str, typer.Option("--mode", help="train requires labels and statuses; predict does not.")
     ] = "train",
     holdout_manifest: HoldoutOpt = None,
+    cross_ids: CrossIdsOpt = None,
     schema: SchemaOpt = None,
     as_json: Annotated[bool, typer.Option("--json", help="Emit the summary as JSON.")] = False,
 ) -> None:
     """Check a data directory against the versioned data contract."""
     try:
         summary = validate_dataset(
-            data_dir, mode=mode, schema=load_schema(schema), holdout_manifest=holdout_manifest
+            data_dir, mode=mode, schema=load_schema(schema), holdout_manifest=holdout_manifest,
+            cross_ids=cross_ids,
         )
     except TransitExoplanetMLError as exc:
         _fail(exc)
@@ -182,13 +198,14 @@ def evaluate(
     config: ConfigOpt = None,
     config_name: ConfigNameOpt = None,
     holdout_manifest: HoldoutOpt = None,
+    cross_ids: CrossIdsOpt = None,
     schema: SchemaOpt = None,
     quiet: QuietOpt = False,
 ) -> None:
     """Run nested, star-grouped evaluation and write the full report."""
     try:
         resolved = _load_config(config, config_name)
-        dataset = _training_data(data_dir, schema, resolved, holdout_manifest)
+        dataset = _training_data(data_dir, schema, resolved, holdout_manifest, cross_ids)
         result = evaluate_dataset(
             dataset=dataset, config=resolved, progress=_progress(quiet)
         )
@@ -304,6 +321,7 @@ def train(
     config: ConfigOpt = None,
     config_name: ConfigNameOpt = None,
     holdout_manifest: HoldoutOpt = None,
+    cross_ids: CrossIdsOpt = None,
     schema: SchemaOpt = None,
     run_id: Annotated[
         str | None,
@@ -335,7 +353,7 @@ def train(
             validate_run_id(run_id)
             check_run_destination(artifact_dir, run_id, overwrite=overwrite)
         resolved = _load_config(config, config_name)
-        dataset = _training_data(data_dir, schema, resolved, holdout_manifest)
+        dataset = _training_data(data_dir, schema, resolved, holdout_manifest, cross_ids)
         run = train_model(
             dataset=dataset,
             config=resolved,

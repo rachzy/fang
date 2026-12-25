@@ -315,7 +315,7 @@ def _training_report(
 ) -> dict[str, Any]:
     """Cross-fitted training diagnostics for the selected operating point."""
     y = dataset.require_supervision()
-    groups = dataset.star_id
+    groups = dataset.group_id
     probabilities = fit.training_probabilities()
 
     rows = np.flatnonzero(~np.isnan(probabilities[STACK]))
@@ -347,7 +347,9 @@ def _training_report(
         "saved_mission_thresholds": fit.stack.mission_thresholds.get(selected, {}),
         "models": per_model,
         "best_params": fit.best_params,
-        "per_star": per_star_summary(groups[rows], y[rows], selected_probability, decision),
+        "per_star": per_star_summary(
+            dataset.star_id[rows], y[rows], selected_probability, decision
+        ),
         "n_crossfit_rows": int(rows.size),
     }
 
@@ -357,7 +359,7 @@ def _crossfit_scores(
 ) -> dict[str, float]:
     """Selection scores from the training set's own cross-fitted predictions."""
     y = dataset.require_supervision()
-    groups = dataset.star_id
+    groups = dataset.group_id
     probabilities = fit.training_probabilities()
     rows = np.flatnonzero(~np.isnan(probabilities[STACK]))
     weights = star_balanced_weights(groups[rows]) if config.weighted_metrics else None
@@ -444,7 +446,7 @@ def train_model(
         evaluation = evaluate_dataset(dataset=dataset, config=config, progress=progress)
 
     y = dataset.require_supervision()
-    groups = dataset.star_id
+    groups = dataset.group_id
     n_folds = resolve_n_splits(
         y,
         groups,

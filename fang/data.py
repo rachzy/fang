@@ -13,7 +13,13 @@ import numpy as np
 import pandas as pd
 
 from .errors import DataValidationError, EmptyDatasetError
-from .holdout import canonical_star, read_exclusions
+from .holdout import (
+    SEEN_OVERLAPS_NAME,
+    canonical_star,
+    read_cross_ids,
+    read_exclusions,
+    read_seen_overlaps,
+)
 from .schema import FeatureSchema, load_schema
 
 FILENAME_PATTERN = re.compile(r"^(?P<star_id>.+)_(?P<date>\d{8})$")
@@ -146,8 +152,13 @@ class Dataset:
     n_unlabelled: int = 0
     n_files_without_candidates: int = 0
     mission: np.ndarray | None = None
+    # Physical-star key per row: folds and star weights group on it. Equal to star_id unless a
+    # cross-ID table joins a star's KIC and TIC files.
+    group_id: np.ndarray | None = None
 
     def __post_init__(self) -> None:
+        if self.group_id is None:
+            self.group_id = np.asarray(self.star_id, dtype=object).copy()
         if self.mission is None:
             self.mission = np.array(
                 [self.schema.infer_mission(s) for s in self.star_id], dtype=object
@@ -223,8 +234,14 @@ def load_dataset(
     mode: str = "train",
     schema: FeatureSchema | None = None,
     holdout_manifest: Path | None = None,
+    cross_ids: Path | None = None,
 ) -> Dataset:
-    """Read, validate, and assemble every candidate CSV under ``data_dir``."""
+    """Read, validate, and assemble every candidate CSV under ``data_dir``.
+
+    With ``cross_ids`` (Shaula's ``data/stars/cross_ids.csv``) rows are grouped by physical star,
+    and a training star that is another ID of a holdout star is refused unless the pair is in
+    ``holdout_seen_overlaps.csv`` next to the holdout manifest.
+    """
     if mode not in MODES:
         raise DataValidationError(f"Unknown mode {mode!r}; expected one of {list(MODES)}.")
     schema = schema or load_schema()
@@ -233,6 +250,15 @@ def load_dataset(
         read_exclusions(holdout_manifest)
         if mode == "train" and holdout_manifest is not None else None
     )
+    aliases = read_cross_ids(Path(cross_ids)) if cross_ids is not None else None
+    held_by_key: dict[str, set[str]] = {}
+    approved: set[tuple[str, str]] = set()
+    if exclusions is not None and aliases is not None:
+        for held in exclusions:
+            held_by_key.setdefault(aliases.key(held), set()).add(held)
+        overlaps = Path(holdout_manifest).with_name(SEEN_OVERLAPS_NAME)
+        if overlaps.exists():
+            approved = read_seen_overlaps(overlaps)
     files = discover_files(data_dir)
     errors: list[str] = []
 
@@ -249,6 +275,13 @@ def load_dataset(
             star_id = canonical_star(star_id)
             if star_id in exclusions:
                 raise DataValidationError(f"Holdout overlap in {path.name}")
+            if aliases is not None:
+                same = held_by_key.get(aliases.key(star_id), set())
+                unapproved = sorted(h for h in same if (h, star_id) not in approved)
+                if unapproved:
+                    raise DataValidationError(
+                        f"Holdout overlap in {path.name}: same physical star as {unapproved}"
+                    )
         key = (star_id, variant)
         if key in seen:
             kind = f"{variant} " if variant else ""
@@ -415,6 +448,10 @@ def load_dataset(
         _fail(errors)
 
     star_id = frame["star_id"].to_numpy(dtype=object)
+    group_id = (
+        np.array([aliases.key(s) for s in star_id], dtype=object)
+        if aliases is not None else star_id.copy()
+    )
     mission, invalid_missions = schema.resolve_missions(frame, star_id)
     if invalid_missions:
         errors.append(
@@ -431,7 +468,7 @@ def load_dataset(
         star_id=star_id,
         source_file=frame["source_file"].to_numpy(dtype=object),
         row_index=frame["row_index"].to_numpy(dtype=int),
-        weights=star_balanced_weights(star_id),
+        weights=star_balanced_weights(group_id),
         files=tuple(files),
         file_checksums={p.name: _checksum(p) for p in files},
         y=y,
@@ -439,6 +476,7 @@ def load_dataset(
         n_unlabelled=n_unlabelled,
         n_files_without_candidates=n_without_candidates,
         mission=mission,
+        group_id=group_id,
     )
 
 
@@ -447,8 +485,10 @@ def validate_dataset(
     mode: str = "train",
     schema: FeatureSchema | None = None,
     holdout_manifest: Path | None = None,
+    cross_ids: Path | None = None,
 ) -> dict[str, Any]:
     """Validate ``data_dir`` and return a summary; raises on any violation."""
     return load_dataset(
-        data_dir, mode=mode, schema=schema, holdout_manifest=holdout_manifest
+        data_dir, mode=mode, schema=schema, holdout_manifest=holdout_manifest,
+        cross_ids=cross_ids,
     ).summary()

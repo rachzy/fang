@@ -317,7 +317,7 @@ def evaluate_dataset(
 
     y = dataset.require_supervision()
     X = dataset.X
-    groups = dataset.star_id
+    groups = dataset.group_id
     missions = np.asarray(dataset.mission, dtype=object)
     feature_names = dataset.feature_names
 
@@ -371,7 +371,8 @@ def evaluate_dataset(
             {
                 "outer_fold": fold,
                 "row": val_rows,
-                "star_id": groups[val_rows],
+                "star_id": dataset.star_id[val_rows],
+                "group_id": groups[val_rows],
                 "source_file": dataset.source_file[val_rows],
                 "row_index": dataset.row_index[val_rows],
                 "mission": missions[val_rows],
@@ -417,12 +418,12 @@ def evaluate_dataset(
 
     report_progress(progress, "pooling outer-fold predictions and bootstrapping over stars")
     pooled_weights = (
-        star_balanced_weights(oof["star_id"].to_numpy(dtype=object))
+        star_balanced_weights(oof["group_id"].to_numpy(dtype=object))
         if config.weighted_metrics
         else None
     )
     y_pooled = oof["y_true"].to_numpy(dtype=int)
-    stars_pooled = oof["star_id"].to_numpy(dtype=object)
+    stars_pooled = oof["group_id"].to_numpy(dtype=object)
 
     pooled_metrics: dict[str, dict[str, Any]] = {}
     bootstrap: dict[str, BootstrapResult] = {}
@@ -484,7 +485,8 @@ def evaluate_dataset(
             >= oof[f"threshold_{name}"].to_numpy(dtype=float)
         ).astype(int)
         for row in per_star_summary(
-            stars_pooled, y_pooled, oof[f"prob_{name}"].to_numpy(dtype=float), decision
+            oof["star_id"].to_numpy(dtype=object), y_pooled,
+            oof[f"prob_{name}"].to_numpy(dtype=float), decision
         ):
             per_star.append({"model": name, **row})
 

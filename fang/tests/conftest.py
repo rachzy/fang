@@ -98,6 +98,8 @@ def build_synthetic_frame(
     # Epoch check on CONFIRMED matches: supervision, withheld since schema v7.
     frame["epoch_residual_hours"] = np.abs(rng.normal(0.0, 0.5, size=n))
     frame["epoch_check"] = "pass"
+    # Archive check of unmatched host detections (blind sets): withheld since schema v8.
+    frame["archive_planet_check"] = "not_applicable"
     # EB phase-curve columns: withheld in schema v6.
     for column in ("ellipsoidal", "beaming", "reflection"):
         frame[f"{column}_amp_ppm"] = rng.normal(0.0, 50.0, size=n)

@@ -254,6 +254,25 @@ rules above; everything else stands.
   leaves out one star, TIC31858844, 5.3 arcsec from the training star TIC31858843 (TOI-1069.01). It stays in the sealed
   set and is reported separately. The test grades 149 stars.
 
+**Gate 4, tranche 2: result (2026-12-25): no verdict, one flag short.** Seal `a5bab942` (Shaula, local), 165 hashes
+verified, no star in this model's training under any known ID, scored once. Outputs in `reports/rc-20261225/blind`
+(git-ignored).
+
+| | Rows | Planets | Flagged | TP | FP | Precision | Recall |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 149 graded stars | 361 | 59 | 49 | 47 | 2 | 0.959 | 0.797 |
+
+- **The 50-flag minimum was missed by one,** so this is neither a pass nor a fail. The rule is not changed after the
+  result, and tranche 1's 14 flags are not added back.
+- **What it shows:** measured precision is above 0.95; the one-sided 95% lower limit is 0.877. Star-bootstrap 95%
+  intervals: precision 0.89 to 1.00, recall 0.69 to 0.90. Nested evaluation gave 0.958 and 0.681 on TESS.
+- **False flags:** TOI-3524.01 (0.967) and TOI-3146.01 (0.965), both hot-Jupiter-like (3.3 and 3.6 d, 13.6 and 16.0
+  Earth radii). Of 71 catalogued false positives, 69 were rejected.
+- **Not counted:** one flagged row has no accepted label (TOI-1921.01, 0.974). TIC31858844, left out beforehand, was not
+  flagged, so leaving it out did not decide the outcome. Its main signal has the neighbour's 2.978 d period, so the
+  light curves do mix.
+- **The pool has no confirmed hosts left.** Another blind test needs a new pool.
+
 **Cross-ID overlaps (Shaula PR 52, 2026-12-23).** The holdout guard matched IDs, not stars. 15 holdout stars are Kepler training stars under KIC IDs: 10 in tess-blind-20261215, 3 in this tranche, 2 in the gate 5 set. Henrique kept them in training and excluded them from grading. 22 training stars have rows under both a KIC and a TIC ID; in the four-seed evaluation 16 to 21 of them were split across folds, but dropping them moves TESS precision by about +0.001 and R@P 0.95 by +0.01 to +0.016, so the metrics were not inflated.
 
 **Gate 5 smoke test (2026-12-23).** Not the gate: the release candidate on the 35 Exoplanet Watch planets whose hosts are training stars (148 qualifying nights) and 113 noise nights, through Shaula's ground mode. It recovers 0 of 35; every score is 0.015 to 0.023. On the same planets' own training rows it scores 0.98, falling to 0.03 when the columns empty on ground rows (14 of 42 features always) are blanked. A ground model needs training rows with that pattern.

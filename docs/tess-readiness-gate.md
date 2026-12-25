@@ -285,6 +285,10 @@ and the result above stands.
   without an accepted label, is `CLEAR`.
 - **If anything differs,** the run fails and is reported. The marking rule is not adjusted on these stars.
 
+**Regression run: result (2026-12-25): passed, run once.** Fang `47ba1cb`, Shaula `d6f5ce04`. All 373 scores and predictions
+are identical to the saved ones. The 47 planets and TOI-1921.01 are `CLEAR`; only TOI-3146.01 and TOI-3524.01 are
+`WHICH_STAR`. Outputs in `reports/twin-check/rerun` (git-ignored). The official result stays 47 right and 2 wrong.
+
 **Cross-ID overlaps (Shaula PR 52, 2026-12-23).** The holdout guard matched IDs, not stars. 15 holdout stars are Kepler training stars under KIC IDs: 10 in tess-blind-20261215, 3 in this tranche, 2 in the gate 5 set. Henrique kept them in training and excluded them from grading. 22 training stars have rows under both a KIC and a TIC ID; in the four-seed evaluation 16 to 21 of them were split across folds, but dropping them moves TESS precision by about +0.001 and R@P 0.95 by +0.01 to +0.016, so the metrics were not inflated.
 
 **Gate 5 smoke test (2026-12-23).** Not the gate: the release candidate on the 35 Exoplanet Watch planets whose hosts are training stars (148 qualifying nights) and 113 noise nights, through Shaula's ground mode. It recovers 0 of 35; every score is 0.015 to 0.023. On the same planets' own training rows it scores 0.98, falling to 0.03 when the columns empty on ground rows (14 of 42 features always) are blanked. A ground model needs training rows with that pattern.

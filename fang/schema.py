@@ -43,6 +43,20 @@ class FeatureSchema:
             excluded_columns=installed.excluded_columns,
         ) == installed
 
+    def also_accepting(self, other: FeatureSchema) -> FeatureSchema:
+        """This contract, also recognising the columns a compatible revision withholds.
+
+        Files may be newer or older than the model reading them. Only withheld columns are
+        added, so the model's inputs stay the same.
+        """
+        if not self.compatible_with(other):
+            return self
+        groups = {name: list(columns) for name, columns in self.excluded_columns.items()}
+        known = set(self.known_columns)
+        for name, columns in other.excluded_columns.items():
+            groups.setdefault(name, []).extend(c for c in columns if c not in known)
+        return replace(self, excluded_columns={n: tuple(c) for n, c in groups.items()})
+
     @property
     def known_columns(self) -> tuple[str, ...]:
         """Every column the contract recognises, in schema order."""

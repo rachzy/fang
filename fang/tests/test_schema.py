@@ -25,6 +25,8 @@ WITHHELD = {
                        "beaming_snr", "reflection_amp_ppm", "reflection_snr",
                        "ellipsoidal_depth_ratio", "secondary_depth_upper_3sigma",
                        "secondary_depth_limit_ratio"],
+    "twin": ["n_twin_tois", "twin_toi", "twin_tic", "twin_sep_arcsec", "twin_period_ratio",
+             "twin_epoch_gap_hours", "twin_toi_created", "twin_table_date", "twin_as_of"],
     "non_generalizable": ["t0"],
     "alias": ["duration_days", "scale_skewness", "scale_kurtosis",
               "scale_outlier_resistance", "snr_per_transit_mean",

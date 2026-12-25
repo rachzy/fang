@@ -1,5 +1,5 @@
 # Bump `schema_version` whenever `feature_columns` or `known_columns` change
-schema_version: 8
+schema_version: 10
 
 target_column: candidate_label
 status_column: detection_status
@@ -133,6 +133,19 @@ excluded_columns:
     - ellipsoidal_depth_ratio
     - secondary_depth_upper_3sigma
     - secondary_depth_limit_ratio
+  twin:
+    # Another TOI with the same signal on a star of the same TESS pixel (Shaula's add_twin_check, v10,
+    # 2026-12-25). `predict` marks such flags in `host_check`; never features, since a TOI listed on two
+    # stars says how the catalogue was vetted, not what the signal looks like
+    - n_twin_tois
+    - twin_toi
+    - twin_tic
+    - twin_sep_arcsec
+    - twin_period_ratio
+    - twin_epoch_gap_hours
+    - twin_toi_created
+    - twin_table_date
+    - twin_as_of
   non_generalizable:
     - t0
   alias:

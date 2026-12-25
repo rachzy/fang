@@ -196,6 +196,9 @@ def test_predict_writes_a_consolidated_csv(trained_dir, predict_dir, tmp_path):
     assert "not a confirmation" in result.stdout
 
     frame = pd.read_csv(output)
+    marks = frame["host_check"].value_counts()
+    assert f"which star? : {marks.get('WHICH_STAR', 0)}" in result.stdout
+    assert f"unchecked   : {marks.get('UNCHECKED', 0)}" in result.stdout
     assert len(frame) > 0
     assert set(frame["prediction"]) <= {"POTENTIAL", "UNLIKELY"}
     assert frame["model_run_id"].nunique() == 1

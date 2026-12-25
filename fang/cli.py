@@ -436,13 +436,16 @@ def predict(
     typer.secho(f"Wrote {counts['n_rows']} predictions to {output}", fg=typer.colors.GREEN)
     _echo(f"  stars     : {counts['n_stars']}")
     _echo(f"  POTENTIAL : {counts['POTENTIAL']}")
+    _echo(f"    which star? : {counts['WHICH_STAR']}")
+    _echo(f"    unchecked   : {counts['UNCHECKED']}")
     _echo(f"  UNLIKELY  : {counts['UNLIKELY']}")
     used = sorted(frame["decision_threshold"].unique())
     _echo("  threshold : " + ", ".join(f"{value:.6f}" for value in used))
     _echo("")
     _echo(
         "POTENTIAL is a screening flag from a model trained on literature-derived "
-        "labels. It is not a confirmation."
+        "labels. It is not a confirmation. WHICH_STAR in host_check: the same signal is also "
+        "a TOI on another star of the same TESS pixel. CLEAR only means none is known."
     )
 
 

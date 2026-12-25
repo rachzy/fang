@@ -47,7 +47,8 @@
   as features; schema v6 accepts and withholds Shaula's EB phase-curve, secondary-limit and neighbour columns
   (they did not lift TESS in the 2026-12-15 evaluation); schema v7 accepts and withholds Shaula's epoch check
   (`epoch_residual_hours`, `epoch_check`); schema v8 accepts and withholds the blind sets' Exoplanet Archive check
-  (`archive_planet_check`); an unknown column is rejected until the schema is updated.
+  (`archive_planet_check`); schema v10 accepts and withholds the twin check (`n_twin_tois` and eight more), which only
+  fills `host_check` in the predictions; an unknown column is rejected until the schema is updated.
   Shaula's per-star Gaia binarity table (`data/stars/gaia_binarity.csv`) is not read.
 - **Labels.** `candidate_label` maps `CONFIRMED -> 1`, `FALSE-POSITIVE -> 0`, from the literature cross-match.
   `detection_status` (`accepted`, `rejected`, `provisional`, `harmonic_duplicate`) is Shaula's own verdict and is

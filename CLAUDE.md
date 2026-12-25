@@ -95,7 +95,12 @@ regression as active base learners).
   CONFIRMED rows that match a planet's period but not its transit times are now UNKNOWN (Shaula PR 46).
   v8 (2026-12-22) accepts and withholds `archive_planet_check` (supervision), the Exoplanet Archive check that
   Shaula's blind sets carry for unmatched detections on planet hosts (Shaula PR 51); features are unchanged.
-  `predict_dataset` hard-fails on a mismatch between the data and the model.
+  v10 (2026-12-25; v9 is the ground branch's) accepts and withholds Shaula's twin check (group `twin`, Shaula PR 57):
+  another TOI with the same signal on a star of the same TESS pixel. `predict` writes `host_check` from it for each flag:
+  `WHICH_STAR`, `CLEAR` (checked, none known) or `UNCHECKED`. It never changes a score or `prediction`, and one star under
+  two TIC IDs (under 0.5 arcsec) is not marked. Features are unchanged.
+  `predict_dataset` hard-fails on a mismatch between the data and the model. A model accepts the withheld columns of the
+  installed schema too, so an older model reads newer files as long as its features are unchanged.
 - **Pre-rename models.** Bundles trained when the import name was `src` cannot be unpickled and must be
   retrained; `ModelBundle.load` reports this as `SchemaVersionError`.
 - **Runs are immutable.** Each training run is a directory `models/<run_id>/`. `models/` is git-ignored.

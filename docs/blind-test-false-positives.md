@@ -104,6 +104,10 @@ not seen their stars.
   too. `min_precision` stays at 0.96.
 - **The blind column is not evidence for the twin check,** because the idea came from these two cases. On the training
   stars the precision gain is small and uncertain (+0.005, 95% interval -0.000 to +0.011).
+- **One of the 21 false flags is a real planet.** TOI-4528.01 is a second catalogue entry for the star of TOI-4545.01, the
+  known planet K2-295 b, and Shaula labels it a false positive. Counted correctly, and marking only twins on a different
+  star, the check goes from 572 / 20 to 568 / 18 (precision 0.966 to 0.969): 4 planets marked for 2 false flags. Two TIC
+  IDs for one star should not get the "which star?" mark.
 - **Do not use the twin's own status** (candidate, planet or false positive). It would give away the answer.
 - **It finds only twins that already have a TOI.** For a new star with none, Shaula would have to search the neighbour's
   light curve. Some TOI entries were also added later, so the gain must be replayed with the catalogue as it stood then.
